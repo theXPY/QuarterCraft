@@ -20,8 +20,10 @@ const BROWSER_PREBUNDLE = [
   "@tanstack/router-core/scroll-restoration-script", "@tanstack/history", "@tanstack/start-fn-stubs",
   "seroval", "seroval-plugins/web", "cookie-es",
 ];
+const isGithubPages = process.env.GITHUB_PAGES === "true";
 
 export default defineConfig({
+  base: isGithubPages ? "/QuarterCraft/" : "/",
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },
@@ -34,7 +36,15 @@ export default defineConfig({
   plugins: [
     // No inspector: a restarted dev server would race the old one for port 9229 and crash.
     cloudflare({ viteEnvironment: { name: "ssr" }, inspectorPort: false }),
-    tanstackStart({ srcDirectory: "src" }),
+    tanstackStart({
+      srcDirectory: "src",
+      spa: isGithubPages
+        ? {
+            enabled: true,
+            prerender: { outputPath: "/index.html", crawlLinks: false, retryCount: 0 },
+          }
+        : undefined,
+    }),
     react(),
   ],
 });

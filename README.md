@@ -28,6 +28,12 @@ npm run deploy
 
 The deploy script builds the app and publishes the generated Worker configuration from `dist/server/wrangler.json`.
 
+## GitHub Pages
+
+The GitHub Actions workflow builds and deploys the static client output from `dist/client` on pushes to `main` and on manual runs. It configures the `/QuarterCraft/` project-site path and generates a `404.html` fallback so direct route loads work.
+
+To enable deployment, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** once. The site URL is `https://thexpy.github.io/QuarterCraft/`.
+
 ## Project structure
 
 - `src/routes/` contains the home and game routes.

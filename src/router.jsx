@@ -3,9 +3,12 @@ import { routeTree } from "./routeTree.gen";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 
+const basepath = import.meta.env.BASE_URL.replace(/\/$/, "") || "/";
+
 export function getRouter() {
   return createRouter({
     routeTree,
+    basepath,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: DefaultCatchBoundary,

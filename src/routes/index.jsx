@@ -1,14 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Pickaxe, Blocks, Mountain, ArrowRight, MousePointerClick } from "lucide-react";
-import { Image } from "@/components/ui/image";
-import { listNavPages } from "@/lib/sitePages";
-
-const HERO =
-  "https://media.base44.com/images/public/6b1cce428619fca04d48edb1/fb57a1d3f11ec167e6912461505667f7_generated_image.png";
 
 export const Route = createFileRoute("/")({
-  loader: () => listNavPages(),
   head: () => ({
     meta: [
       { title: "QuarterCraft — a voxel sandbox in your browser" },
@@ -60,18 +54,14 @@ const PILLARS = [
 ];
 
 function Home() {
-  const navPages = Route.useLoaderData();
-
   return (
     <div className="min-h-screen bg-[#0b0d09] text-[#f4f1e6] font-body selection:bg-[#8ec94a] selection:text-[#0b0d09]">
       {/* Hero */}
       <section className="relative min-h-[92vh] w-full overflow-hidden">
         <div className="absolute inset-0">
-          <Image
-            src={HERO}
-            alt="A blocky voxel island with cube trees at golden hour"
-            className="h-full w-full"
-            fittingType="fill"
+          <div
+            aria-hidden="true"
+            className="h-full w-full bg-[radial-gradient(ellipse_at_68%_28%,rgba(142,201,74,0.22),transparent_35%),linear-gradient(180deg,#405c67_0%,#263d43_48%,#17261e_76%,#0b0d09_100%)]"
           />
         </div>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0b0d09] via-[#0b0d09]/70 to-[#0b0d09]/20" />
@@ -82,16 +72,9 @@ function Home() {
             QUARTERCRAFT
           </Link>
           <nav className="flex items-center gap-5">
-            {navPages.map((p) => (
-              <Link
-                key={p.slug}
-                to="/$slug"
-                params={{ slug: p.slug }}
-                className="text-[11px] uppercase tracking-[0.18em] text-white/50 transition-colors hover:text-white"
-              >
-                {p.title}
-              </Link>
-            ))}
+            <a href="#how" className="text-[11px] uppercase tracking-[0.18em] text-white/50 transition-colors hover:text-white">
+              How to play
+            </a>
             <Link
               to="/play"
               className="rounded-full border border-white/15 px-3 py-1 text-[11px] uppercase tracking-[0.22em] text-white/70 transition-colors hover:border-[#8ec94a]/50 hover:text-[#a8cf7a]"
@@ -243,18 +226,8 @@ function Home() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 text-[11px] uppercase tracking-[0.22em] text-white/25 sm:flex-row">
           <span className="font-pixel text-[10px]">QUARTERCRAFT</span>
           <div className="flex items-center gap-5">
-            {navPages.map((p) => (
-              <Link
-                key={p.slug}
-                to="/$slug"
-                params={{ slug: p.slug }}
-                className="transition-colors hover:text-white/60"
-              >
-                {p.title}
-              </Link>
-            ))}
-            <Link to="/admin" className="transition-colors hover:text-white/60">
-              Admin
+            <Link to="/play" className="transition-colors hover:text-white/60">
+              Play
             </Link>
           </div>
           <span>An original voxel sandbox</span>

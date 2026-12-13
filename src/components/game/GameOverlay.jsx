@@ -13,9 +13,6 @@ export default function GameOverlay({
   mode,
   skin,
   hud,
-  multiplayer,
-  online,
-  onWorld,
   onPlay,
   onNewWorld,
   onMode,
@@ -32,9 +29,6 @@ export default function GameOverlay({
       mode={mode}
       skin={skin}
       seed={seed}
-      multiplayer={multiplayer}
-      online={online}
-      onWorld={onWorld}
       onMode={onMode}
       onSkin={onSkin}
       onPlay={onPlay}

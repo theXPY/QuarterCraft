@@ -7,13 +7,11 @@ import { playBreak, playPlace, playHit } from "./sfx";
 import { Survival } from "./survival";
 import { MobManager } from "./mobs";
 import { Hand } from "./hand";
-import { buildCharacter, disposeObject, DEFAULT_SKIN } from "./skins";
 
 const SKY = 0x9ecfe8;
 const NIGHT_SKY = 0x0a1024;
 const DAY_LENGTH = 180;
 const REACH = 6.5;
-const PVP_REACH = 4.6;
 const SENSITIVITY = 0.0022;
 
 export class Engine {
@@ -23,9 +21,6 @@ export class Engine {
     this.seed = opts.seed ?? 1;
     this.mode = opts.mode ?? "creative";
     this.skin = opts.skin ?? "classic";
-    this.net = opts.net ?? null;
-    this.remotes = new Map();
-    this.netTimer = 0;
     this.inventory = opts.inventory ?? null;
     this.slot = 0;
     this.mouseDown = false;
@@ -109,9 +104,8 @@ export class Engine {
     if (this.disposed) return;
 
     this.player = new Player(this.world);
-    const offset = this.opts.spawnOffset ?? { dx: 0, dz: 0 };
-    const spawnX = Math.max(2, Math.min(WORLD_SIZE - 3, Math.floor(WORLD_SIZE / 2) + offset.dx));
-    const spawnZ = Math.max(2, Math.min(WORLD_SIZE - 3, Math.floor(WORLD_SIZE / 2) + offset.dz));
+    const spawnX = Math.floor(WORLD_SIZE / 2);
+    const spawnZ = Math.floor(WORLD_SIZE / 2);
     const ground = this.world.surfaceHeight(spawnX, spawnZ);
     this.player.pos = { x: spawnX + 0.5, y: ground + 1.05, z: spawnZ + 0.5 };
     this.spawnPoint = { ...this.player.pos };
@@ -285,7 +279,7 @@ export class Engine {
     if (event.button === 0) {
       if (this.mode === "survival") {
         this.mouseDown = true;
-        if (!this.attackPlayer()) this.attackMob();
+        this.attackMob();
       } else {
         this.breakBlock();
       }
@@ -366,61 +360,6 @@ export class Engine {
     this.hand?.setSkin(id);
   }
 
-  applyRemoteEdit(x, y, z, id) {
-    if (!this.world) return;
-    if (this.world.get(x, y, z) === id) return;
-    this.world.set(x, y, z, id);
-  }
-
-  setRemotePlayer(seat, data) {
-    if (!this.scene) return;
-    const skin = data.skin || DEFAULT_SKIN;
-    let remote = this.remotes.get(seat);
-    if (remote && remote.skin !== skin) {
-      this.scene.remove(remote.group);
-      disposeObject(remote.group);
-      remote = null;
-    }
-    if (!remote) {
-      const group = buildCharacter(skin);
-      group.visible = false;
-      this.scene.add(group);
-      remote = { group, skin, target: new THREE.Vector3(), yaw: 0, placed: false };
-      this.remotes.set(seat, remote);
-    }
-    this.moveRemote(seat, data);
-  }
-
-  moveRemote(seat, data) {
-    const remote = this.remotes.get(seat);
-    if (!remote) return;
-    if (Number.isFinite(data.x) && Number.isFinite(data.y) && Number.isFinite(data.z)) {
-      remote.target.set(data.x, data.y - 0.05, data.z);
-      if (!remote.placed) {
-        remote.group.position.copy(remote.target);
-        remote.group.visible = true;
-        remote.placed = true;
-      }
-    }
-    if (Number.isFinite(data.yaw)) remote.yaw = data.yaw;
-  }
-
-  removeRemotePlayer(seat) {
-    const remote = this.remotes.get(seat);
-    if (!remote) return;
-    this.scene.remove(remote.group);
-    disposeObject(remote.group);
-    this.remotes.delete(seat);
-  }
-
-  updateRemotePlayers(dt) {
-    const blend = Math.min(1, dt * 12);
-    this.remotes.forEach((remote) => {
-      remote.group.position.lerp(remote.target, blend);
-      remote.group.rotation.y = remote.yaw;
-    });
-  }
-
   getHit() {
     if (!this.camera || !this.world) return null;
     const direction = new THREE.Vector3();
@@ -434,44 +373,7 @@ export class Engine {
     const def = BLOCKS[hit.id];
     if (!def || def.unbreakable) return;
     this.world.set(hit.x, hit.y, hit.z, 0);
-    this.net?.sendEdit(hit.x, hit.y, hit.z, 0);
     playBreak();
-  }
-
-  attackPlayer() {
-    if (!this.net || !this.camera) return false;
-    const seat = this.findPlayerTarget();
-    if (seat === null) return false;
-    this.net.attack(seat);
-    playHit();
-    return true;
-  }
-
-  findPlayerTarget() {
-    if (!this.remotes.size || !this.camera) return null;
-    const direction = new THREE.Vector3();
-    this.camera.getWorldDirection(direction);
-    const chest = new THREE.Vector3();
-    let best = null;
-    let bestDist = Infinity;
-    this.remotes.forEach((remote, seat) => {
-      if (!remote.placed) return;
-      chest.copy(remote.group.position);
-      chest.y += 1.1;
-      const to = chest.clone().sub(this.camera.position);
-      const dist = to.length();
-      if (dist > PVP_REACH || dist >= bestDist) return;
-      if (to.normalize().dot(direction) < 0.93) return;
-      best = seat;
-      bestDist = dist;
-    });
-    return best;
-  }
-
-  takePvpHit(amount) {
-    if (!this.survival || this.survival.dead) return;
-    playHit();
-    this.damagePlayer(amount);
   }
 
   attackMob() {
@@ -510,7 +412,6 @@ export class Engine {
     const { x, y, z, id } = this.mining;
     this.mining = null;
     this.world.set(x, y, z, 0);
-    this.net?.sendEdit(x, y, z, 0);
     playBreak();
     const drop = dropFor(id);
     if (drop && this.inventory) {
@@ -540,7 +441,6 @@ export class Engine {
     if (overlaps) return false;
 
     this.world.set(x, y, z, id);
-    this.net?.sendEdit(x, y, z, id);
     playPlace();
     return true;
   }
@@ -749,15 +649,6 @@ export class Engine {
       });
     }
 
-    if (this.remotes.size) this.updateRemotePlayers(dt);
-    if (this.net && this.active && this.player) {
-      this.netTimer += dt;
-      if (this.netTimer >= 0.1) {
-        this.netTimer = 0;
-        this.net.update(this.player.pos.x, this.player.pos.y, this.player.pos.z, this.player.yaw);
-      }
-    }
-
     this.renderer.autoClear = true;
     this.renderer.render(this.scene, this.camera);
     if (this.hand) {
@@ -775,7 +666,6 @@ export class Engine {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
     if (this.mobs) this.mobs.dispose();
     if (this.hand) this.hand.dispose();
-    [...this.remotes.keys()].forEach((seat) => this.removeRemotePlayer(seat));
     if (this.world) this.world.dispose();
     if (this.atlas) this.atlas.dispose();
     if (this.materials) Object.values(this.materials).forEach((m) => m.dispose());

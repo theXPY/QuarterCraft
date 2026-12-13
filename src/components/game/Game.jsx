@@ -4,7 +4,6 @@ import { APPLE, HOTBAR } from "./blocks";
 import { getBlockIcons } from "./textures";
 import { Inventory } from "./inventory";
 import { DEFAULT_SKIN } from "./skins";
-import { NetClient, SERVER_SEED } from "./net";
 import Hotbar from "./Hotbar";
 import SurvivalHud from "./SurvivalHud";
 import GameOverlay from "./GameOverlay";
@@ -55,7 +54,6 @@ const HINTS = {
 export default function Game() {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
-  const netRef = useRef(null);
   const inventoryRef = useRef(null);
   if (!inventoryRef.current) inventoryRef.current = new Inventory();
 
@@ -64,8 +62,6 @@ export default function Game() {
     return MODES.includes(stored) ? stored : "survival";
   });
   const [skin, setSkin] = useState(() => readStored("qc:skin", DEFAULT_SKIN));
-  const [multiplayer, setMultiplayer] = useState(false);
-  const [online, setOnline] = useState(0);
   const [seed, setSeed] = useState(randomSeed);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
@@ -77,16 +73,6 @@ export default function Game() {
   const [dead, setDead] = useState(false);
   const [error, setError] = useState(null);
   const [inv, setInv] = useState(() => inventoryRef.current.snapshot());
-  const [feed, setFeed] = useState([]);
-  const [pvpKills, setPvpKills] = useState(0);
-  const feedId = useRef(0);
-
-  const addFeed = useCallback((text) => {
-    const id = feedId.current + 1;
-    feedId.current = id;
-    setFeed((current) => [...current.slice(-2), { id, text }]);
-    setTimeout(() => setFeed((current) => current.filter((line) => line.id !== id)), 4500);
-  }, []);
 
   const skinRef = useRef(skin);
   skinRef.current = skin;
@@ -109,47 +95,14 @@ export default function Game() {
     setReady(false);
     setProgress(0);
     setActive(false);
-    setOnline(0);
-    setPvpKills(0);
-    setFeed([]);
     setError(null);
-
-    let net = null;
-    if (multiplayer) {
-      net = new NetClient({
-        onCount: setOnline,
-        onHit: () => engineRef.current?.takePvpHit(4),
-        onKill: (msg) => {
-          if (msg.killer === null) return;
-          const mine = netRef.current?.seat;
-          if (msg.killer === mine) {
-            setPvpKills(msg.kills);
-            addFeed(`You slew Player ${msg.victim}`);
-          } else if (msg.victim === mine) {
-            addFeed(`Player ${msg.killer ?? "?"} slew you`);
-          } else {
-            addFeed(`Player ${msg.killer ?? "?"} slew Player ${msg.victim}`);
-          }
-        },
-      });
-      netRef.current = net;
-    } else {
-      netRef.current = null;
-    }
 
     const engine = new Engine(canvas, {
       seed,
       mode,
       skin: skinRef.current,
-      net,
-      spawnOffset: multiplayer
-        ? { dx: Math.floor(Math.random() * 9) - 4, dz: Math.floor(Math.random() * 9) - 4 }
-        : null,
       onProgress: setProgress,
-      onReady: () => {
-        setReady(true);
-        net?.attach(engine);
-      },
+      onReady: () => setReady(true),
       onLockChange: (isActive, isPointerLocked) => {
         setActive(isActive);
         setPointerLocked(isPointerLocked);
@@ -158,29 +111,22 @@ export default function Game() {
       onStats: setStats,
       onSurvival: setHud,
       onInventory: () => setInv(inventoryRef.current.snapshot()),
-      onDeath: () => {
-        setDead(true);
-        net?.notifyDeath();
-      },
+      onDeath: () => setDead(true),
     });
     engineRef.current = engine;
     engine.start().catch((err) => {
       console.error("QuarterCraft engine failed", err);
       setError(err?.message || "WebGL could not start in this browser.");
     });
-    net?.connect(skinRef.current);
 
     return () => {
-      net?.close();
       engine.dispose();
       engineRef.current = null;
-      netRef.current = null;
     };
-  }, [seed, mode, multiplayer, addFeed]);
+  }, [seed, mode]);
 
   useEffect(() => {
     engineRef.current?.setSkin(skin);
-    netRef.current?.setSkin(skin);
     store("qc:skin", skin);
   }, [skin, ready]);
 
@@ -225,23 +171,15 @@ export default function Game() {
     setMode(next);
   }, [mode]);
 
-  const handleWorld = useCallback((next) => {
-    if (next === multiplayer) return;
-    if (document.pointerLockElement) document.exitPointerLock?.();
-    setMultiplayer(next);
-    setSeed(next ? SERVER_SEED : randomSeed());
-  }, [multiplayer]);
-
   const handleRespawn = useCallback(() => {
     engineRef.current?.respawn();
     engineRef.current?.requestLock();
-    netRef.current?.notifyRespawn();
   }, []);
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#0b0d09] select-none">
       <canvas
-        key={`${seed}-${mode}-${multiplayer ? "net" : "solo"}`}
+        key={`${seed}-${mode}`}
         ref={canvasRef}
         className="absolute inset-0 block h-full w-full touch-none"
       />
@@ -258,19 +196,6 @@ export default function Game() {
             </div>
           </div>
 
-          {feed.length > 0 && (
-            <div className="absolute left-1/2 top-16 flex -translate-x-1/2 flex-col items-center gap-1">
-              {feed.map((line) => (
-                <span
-                  key={line.id}
-                  className="rounded bg-black/55 px-3 py-1 font-pixel text-[9px] tracking-wide text-[#f4f1e6] backdrop-blur-sm"
-                >
-                  {line.text}
-                </span>
-              ))}
-            </div>
-          )}
-
           {stats && (
             <div className="absolute left-4 top-4 flex flex-col gap-1 font-pixel text-[9px] leading-relaxed text-white/70">
               <span className="rounded bg-black/35 px-2 py-1 backdrop-blur-sm">
@@ -278,16 +203,6 @@ export default function Game() {
               </span>
               <span className="flex gap-1">
                 <span className="rounded bg-black/35 px-2 py-1 backdrop-blur-sm">{stats.fps} FPS</span>
-                {multiplayer && (
-                  <span className="rounded bg-[#8ec94a]/85 px-2 py-1 text-[#0b0d09]">
-                    {online} ONLINE
-                  </span>
-                )}
-                {multiplayer && pvpKills > 0 && (
-                  <span className="rounded bg-[#c0392b]/90 px-2 py-1 text-white">
-                    {pvpKills} KILLS
-                  </span>
-                )}
                 {stats.flying && (
                   <span className="rounded bg-[#8ec94a]/85 px-2 py-1 text-[#0b0d09]">FLYING</span>
                 )}
@@ -319,13 +234,10 @@ export default function Game() {
         mode={mode}
         skin={skin}
         hud={hud}
-        multiplayer={multiplayer}
-        online={online}
         onPlay={handlePlay}
         onNewWorld={handleNewWorld}
         onMode={handleMode}
         onSkin={setSkin}
-        onWorld={handleWorld}
         onRespawn={handleRespawn}
       />
     </div>

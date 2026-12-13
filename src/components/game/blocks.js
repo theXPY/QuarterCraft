@@ -1,0 +1,83 @@
+export const AIR = 0;
+
+// Tile indices into the 4x4 texture atlas built in textures.js
+export const BLOCKS = {
+  0: { name: "Air", solid: false },
+  1: { name: "Grass Block", tiles: { top: 0, side: 1, bottom: 2 }, solid: true },
+  2: { name: "Dirt", tiles: { top: 2, side: 2, bottom: 2 }, solid: true },
+  3: { name: "Stone", tiles: { top: 3, side: 3, bottom: 3 }, solid: true },
+  4: { name: "Cobblestone", tiles: { top: 4, side: 4, bottom: 4 }, solid: true },
+  5: { name: "Sand", tiles: { top: 5, side: 5, bottom: 5 }, solid: true },
+  6: { name: "Oak Log", tiles: { top: 7, side: 6, bottom: 7 }, solid: true },
+  7: { name: "Oak Leaves", tiles: { top: 8, side: 8, bottom: 8 }, solid: true, render: "leaves" },
+  8: { name: "Oak Planks", tiles: { top: 9, side: 9, bottom: 9 }, solid: true },
+  9: {
+    name: "Water",
+    tiles: { top: 10, side: 10, bottom: 10 },
+    solid: false,
+    liquid: true,
+    render: "water",
+  },
+  10: {
+    name: "Glass",
+    tiles: { top: 11, side: 11, bottom: 11 },
+    solid: true,
+    render: "glass",
+  },
+  11: { name: "Bricks", tiles: { top: 12, side: 12, bottom: 12 }, solid: true },
+  12: { name: "Snow Block", tiles: { top: 13, side: 13, bottom: 13 }, solid: true },
+  13: { name: "Gravel", tiles: { top: 14, side: 14, bottom: 14 }, solid: true },
+  14: {
+    name: "Bedrock",
+    tiles: { top: 15, side: 15, bottom: 15 },
+    solid: true,
+    unbreakable: true,
+  },
+};
+
+export const HOTBAR = [1, 4, 3, 5, 8, 6, 7, 10, 11, 12];
+
+// Items that are not blocks (kept outside the block id range).
+export const APPLE = 100;
+export const ITEMS = {
+  [APPLE]: { name: "Apple", food: 6 },
+};
+
+// Seconds of mining needed per block in survival mode.
+export const HARDNESS = {
+  1: 0.45,
+  2: 0.35,
+  3: 0.85,
+  4: 0.9,
+  5: 0.4,
+  6: 0.7,
+  7: 0.2,
+  8: 0.75,
+  10: 0.3,
+  11: 1.0,
+  12: 0.45,
+  13: 0.45,
+};
+
+export function dropFor(id) {
+  if (id === 1) return 2;
+  if (id === 3) return 4;
+  if (id === 7) return Math.random() < 0.3 ? APPLE : 0;
+  return id;
+}
+
+export function itemName(id) {
+  return BLOCKS[id]?.name || ITEMS[id]?.name || "Item";
+}
+
+export const HOTBAR_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+
+export function renderLayer(id) {
+  const def = BLOCKS[id];
+  if (!def) return "opaque";
+  return def.render || "opaque";
+}
+
+export function isTransparentBlock(id) {
+  return id !== 0 && !!BLOCKS[id] && !!BLOCKS[id].render;
+}

@@ -9,7 +9,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Mine, build and explore an endless block world. A first-person voxel sandbox that runs right in your browser.",
+          "Mine, build and explore a procedurally generated block world. A first-person voxel sandbox that runs right in your browser.",
       },
     ],
     links: [
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/")({
 const CONTROLS = [
   { keys: ["W", "A", "S", "D"], label: "Walk" },
   { keys: ["Space"], label: "Jump" },
-  { keys: ["Space", "×2"], label: "Fly" },
+  { keys: ["Space ×2 (Creative)"], label: "Fly" },
   { keys: ["Shift"], label: "Sneak" },
   { keys: ["W", "×2"], label: "Sprint" },
   { keys: ["Left click"], label: "Mine block" },
@@ -39,7 +39,7 @@ const PILLARS = [
   {
     icon: Pickaxe,
     title: "Dig",
-    body: "Break any block in the world. Grass, stone, sand, wood — it all comes apart in your hands.",
+    body: "Mine the terrain, gather block drops, and make room to build. Bedrock at the bottom of the world cannot be broken.",
   },
   {
     icon: Blocks,
@@ -112,7 +112,7 @@ function Home() {
             transition={{ duration: 0.7, delay: 0.12 }}
             className="mt-6 max-w-xl text-base leading-relaxed text-white/70 sm:text-lg"
           >
-            A whole world made of cubes, generated the moment you press play. Mine it, build on it,
+            A world made of cubes, generated the moment you press play. Mine it, build on it,
             and wander until the sun goes down.
           </motion.p>
 

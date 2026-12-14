@@ -12,7 +12,7 @@ export default function Hotbar({ slots, icons, selected, onSelect }) {
             type="button"
             onClick={() => onSelect(index)}
             className={cn(
-              "relative h-11 w-11 overflow-hidden border-2 border-[#5b5b5b] bg-[#8b8b8b]/20 transition-colors sm:h-12 sm:w-12",
+              "relative h-8 w-8 overflow-hidden border-2 border-[#5b5b5b] bg-[#8b8b8b]/20 transition-colors sm:h-11 sm:w-11 lg:h-12 lg:w-12",
               active
                 ? "border-white bg-white/15 shadow-[0_0_0_2px_rgba(0,0,0,0.85)]"
                 : "hover:border-[#b9b9b9]",

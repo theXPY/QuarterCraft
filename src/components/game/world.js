@@ -20,8 +20,8 @@ const FACES = [
 ];
 
 // Linear-space multipliers so faces read with clear contrast.
-const FACE_SHADE = [0.5, 0.5, 1.0, 0.18, 0.36, 0.36];
-const AO_LEVELS = [0.32, 0.52, 0.74, 1.0];
+const FACE_SHADE = [0.68, 0.68, 1.0, 0.3, 0.62, 0.62];
+const AO_LEVELS = [0.48, 0.66, 0.84, 1.0];
 // Daylight levels: 15 straight from open sky, 0 deep underground.
 const LIGHT_MAX = 15;
 const AMBIENT = 0.18;
@@ -398,8 +398,11 @@ export class World {
       geo.setAttribute("uv", new THREE.Float32BufferAttribute(bucket.uv, 2));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(bucket.col, 3));
       geo.setIndex(bucket.idx);
+      geo.computeVertexNormals();
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, this.materials[name]);
+      mesh.castShadow = name === "opaque" || name === "leaves";
+      mesh.receiveShadow = true;
       group.add(mesh);
     });
 

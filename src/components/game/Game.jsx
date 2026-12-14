@@ -197,17 +197,17 @@ export default function Game() {
           </div>
 
           {stats && (
-            <div className="absolute left-4 top-4 flex flex-col gap-1 font-pixel text-[9px] leading-relaxed text-white/70">
-              <span className="rounded bg-black/35 px-2 py-1 backdrop-blur-sm">
+            <div className="absolute left-2 top-2 flex flex-col gap-1 font-pixel text-[8px] leading-relaxed text-white/75 sm:left-4 sm:top-4 sm:text-[9px]">
+              <span className="rounded-md border border-white/10 bg-[#07100d]/75 px-2 py-1.5 shadow-lg backdrop-blur-md">
                 X {stats.x} · Y {stats.y} · Z {stats.z}
               </span>
               <span className="flex gap-1">
-                <span className="rounded bg-black/35 px-2 py-1 backdrop-blur-sm">{stats.fps} FPS</span>
+                <span className="rounded-md border border-white/10 bg-[#07100d]/75 px-2 py-1 shadow-lg backdrop-blur-md">{stats.fps} FPS</span>
                 {stats.flying && (
-                  <span className="rounded bg-[#8ec94a]/85 px-2 py-1 text-[#0b0d09]">FLYING</span>
+                  <span className="rounded-md border border-white/15 bg-[#8ec94a]/90 px-2 py-1 text-[#0b0d09] shadow-lg">FLYING</span>
                 )}
                 {stats.inWater && (
-                  <span className="rounded bg-[#3d78c9]/85 px-2 py-1 text-white">SWIMMING</span>
+                  <span className="rounded-md border border-white/15 bg-[#3d78c9]/90 px-2 py-1 text-white shadow-lg">SWIMMING</span>
                 )}
               </span>
             </div>

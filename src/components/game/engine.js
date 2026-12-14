@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { World, WORLD_SIZE, WATER_ID } from "./world";
+import { World, WORLD_SIZE, SEA_LEVEL, WATER_ID } from "./world";
 import { Player, EYE_HEIGHT } from "./player";
 import { createAtlasTexture } from "./textures";
 import { BLOCKS, HOTBAR, APPLE, HARDNESS, dropFor } from "./blocks";
@@ -7,12 +7,55 @@ import { playBreak, playPlace, playHit } from "./sfx";
 import { Survival } from "./survival";
 import { MobManager } from "./mobs";
 import { Hand } from "./hand";
+import { ParticleSystem } from "./particles";
 
 const SKY = 0x9ecfe8;
 const NIGHT_SKY = 0x0a1024;
 const DAY_LENGTH = 180;
 const REACH = 6.5;
 const SENSITIVITY = 0.0022;
+const SKY_VERTEX_SHADER = `
+  varying vec3 vSkyDirection;
+  void main() {
+    vSkyDirection = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const SKY_FRAGMENT_SHADER = `
+  uniform vec3 uSunDirection;
+  uniform float uNight;
+  uniform float uTime;
+  varying vec3 vSkyDirection;
+
+  float hash(vec3 p) {
+    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+  }
+
+  void main() {
+    vec3 direction = normalize(vSkyDirection);
+    float height = smoothstep(-0.24, 0.78, direction.y);
+    vec3 daySky = mix(vec3(0.78, 0.84, 0.88), vec3(0.19, 0.48, 0.73), height);
+    vec3 nightSky = mix(vec3(0.035, 0.055, 0.10), vec3(0.006, 0.014, 0.045), height);
+    float warmth = 1.0 - smoothstep(0.02, 0.62, abs(uSunDirection.y));
+    daySky = mix(daySky, vec3(0.96, 0.48, 0.28), warmth * 0.48);
+    vec3 sky = mix(daySky, nightSky, uNight);
+
+    float sun = max(dot(direction, normalize(uSunDirection)), 0.0);
+    float sunDisc = smoothstep(0.99958, 0.99988, sun) * (1.0 - uNight);
+    sky += vec3(1.0, 0.72, 0.42) * pow(sun, 20.0) * 0.28 * (1.0 - uNight);
+    sky = mix(sky, vec3(1.0, 0.91, 0.72), sunDisc);
+
+    float moon = smoothstep(0.99962, 0.9999, dot(direction, -normalize(uSunDirection))) * uNight;
+    sky = mix(sky, vec3(0.73, 0.83, 1.0), moon);
+    float starSeed = hash(floor(direction * 430.0));
+    float stars = step(0.9988, starSeed) * smoothstep(0.02, 0.28, direction.y) * uNight;
+    sky += vec3(0.68, 0.78, 1.0) * stars * (0.65 + 0.35 * sin(uTime * 2.0 + starSeed * 90.0));
+
+    gl_FragColor = vec4(sky, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
 
 export class Engine {
   constructor(canvas, opts = {}) {
@@ -59,41 +102,76 @@ export class Engine {
   async start() {
     const renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: (window.devicePixelRatio || 1) < 1.5 && window.innerWidth > 760,
       powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     this.renderer = renderer;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(SKY);
     scene.fog = new THREE.Fog(SKY, 62, 152);
     this.scene = scene;
+    this.createSky(scene);
+    this.createLighting(scene);
 
-    const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 400);
+    const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 600);
     camera.rotation.order = "YXZ";
     this.camera = camera;
 
     const atlas = createAtlasTexture();
     this.atlas = atlas;
     const materials = {
-      opaque: new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true }),
-      water: new THREE.MeshBasicMaterial({
+      opaque: new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true }),
+      water: new THREE.MeshPhongMaterial({
         map: atlas,
         vertexColors: true,
         transparent: true,
-        opacity: 0.76,
+        opacity: 0.78,
         depthWrite: false,
+        shininess: 90,
+        specular: 0x9bdcff,
       }),
-      glass: new THREE.MeshBasicMaterial({
+      glass: new THREE.MeshPhongMaterial({
         map: atlas,
         vertexColors: true,
         transparent: true,
         opacity: 0.55,
         depthWrite: false,
+        shininess: 110,
+        specular: 0xd8f2ff,
       }),
-      leaves: new THREE.MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 }),
+      leaves: new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 }),
+    };
+    materials.water.onBeforeCompile = (shader) => {
+      shader.uniforms.uWaveTime = { value: 0 };
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <common>",
+        "#include <common>\nuniform float uWaveTime;",
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        transformed.y += sin(position.x * 0.34 + uWaveTime * 1.15) * 0.018
+          + cos(position.z * 0.27 - uWaveTime * 0.82) * 0.014;`,
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <common>",
+        "#include <common>\nuniform float uWaveTime;",
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        float ripple = pow(max(0.0, sin((vUv.x + vUv.y) * 88.0 + uWaveTime * 1.7)), 18.0);
+        diffuseColor.rgb += vec3(0.10, 0.19, 0.25) * ripple;`,
+      );
+      this.waterShader = shader;
     };
     this.materials = materials;
 
@@ -104,11 +182,53 @@ export class Engine {
     if (this.disposed) return;
 
     this.player = new Player(this.world);
-    const spawnX = Math.floor(WORLD_SIZE / 2);
-    const spawnZ = Math.floor(WORLD_SIZE / 2);
-    const ground = this.world.surfaceHeight(spawnX, spawnZ);
-    this.player.pos = { x: spawnX + 0.5, y: ground + 1.05, z: spawnZ + 0.5 };
+    const centerX = Math.floor(WORLD_SIZE / 2);
+    const centerZ = Math.floor(WORLD_SIZE / 2);
+    let spawn = null;
+    for (let radius = 0; radius <= 16 && !spawn; radius++) {
+      for (let dx = -radius; dx <= radius && !spawn; dx++) {
+        for (let dz = -radius; dz <= radius; dz++) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue;
+          const x = centerX + dx;
+          const z = centerZ + dz;
+          const ground = this.world.surfaceHeight(x, z);
+          if (ground <= SEA_LEVEL + 1) continue;
+          let clear = true;
+          for (let y = ground + 1; y <= ground + 8; y++) {
+            if (this.world.get(x, y, z) !== 0) {
+              clear = false;
+              break;
+            }
+          }
+          for (let offsetX = -2; offsetX <= 2 && clear; offsetX++) {
+            for (let offsetZ = -2; offsetZ <= 2 && clear; offsetZ++) {
+              for (let y = ground + 1; y <= ground + 4; y++) {
+                if (this.world.get(x + offsetX, y, z + offsetZ) !== 0) {
+                  clear = false;
+                  break;
+                }
+              }
+            }
+          }
+          if (clear) {
+            spawn = { x, z, ground };
+            break;
+          }
+        }
+      }
+    }
+    const spawnPoint = spawn || {
+      x: centerX,
+      z: centerZ,
+      ground: this.world.surfaceHeight(centerX, centerZ),
+    };
+    this.player.pos = {
+      x: spawnPoint.x + 0.5,
+      y: spawnPoint.ground + 1.05,
+      z: spawnPoint.z + 0.5,
+    };
     this.spawnPoint = { ...this.player.pos };
+    this.updateLighting();
 
     if (this.mode === "survival") {
       this.survival = new Survival();
@@ -120,6 +240,7 @@ export class Engine {
 
     this.createClouds();
     this.createHighlight();
+    this.particles = new ParticleSystem(scene);
     this.onResize();
     this.attachListeners();
 
@@ -129,12 +250,81 @@ export class Engine {
     this.opts.onReady?.();
   }
 
+  createSky(scene) {
+    this.skyMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uSunDirection: { value: new THREE.Vector3(1, 0.2, 0.2).normalize() },
+        uNight: { value: 0 },
+        uTime: { value: 0 },
+      },
+      vertexShader: SKY_VERTEX_SHADER,
+      fragmentShader: SKY_FRAGMENT_SHADER,
+      side: THREE.BackSide,
+      depthWrite: false,
+      toneMapped: true,
+    });
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(550, 32, 24), this.skyMaterial);
+    this.skyDome.renderOrder = -100;
+    this.skyDome.frustumCulled = false;
+    scene.add(this.skyDome);
+  }
+
+  createLighting(scene) {
+    this.hemisphereLight = new THREE.HemisphereLight(0xd8efff, 0x5b5945, 1.05);
+    scene.add(this.hemisphereLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xffe6c1, 2.1);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(1024, 1024);
+    this.sunLight.shadow.camera.left = -64;
+    this.sunLight.shadow.camera.right = 64;
+    this.sunLight.shadow.camera.top = 64;
+    this.sunLight.shadow.camera.bottom = -64;
+    this.sunLight.shadow.camera.near = 1;
+    this.sunLight.shadow.camera.far = 220;
+    this.sunLight.shadow.bias = -0.0004;
+    this.sunLight.shadow.normalBias = 0.035;
+    this.shadowFrame = 0;
+    scene.add(this.sunLight, this.sunLight.target);
+
+    this.sunDirection = new THREE.Vector3();
+    this.warmSunColor = new THREE.Color(0xffd49a);
+    this.noonSunColor = new THREE.Color(0xfff3d9);
+    this.dayAmbientColor = new THREE.Color(0xd8efff);
+    this.nightAmbientColor = new THREE.Color(0x687aab);
+    this.dayGroundColor = new THREE.Color(0x5b5945);
+    this.nightGroundColor = new THREE.Color(0x171d34);
+  }
+
+  updateLighting() {
+    if (!this.sunDirection || !this.sunLight) return;
+    const angle = this.timeOfDay * Math.PI * 2;
+    this.sunDirection.set(Math.cos(angle), Math.sin(angle), 0.24).normalize();
+    const night = this.nightness();
+    const player = this.player?.pos || { x: WORLD_SIZE / 2, y: 30, z: WORLD_SIZE / 2 };
+
+    this.sunLight.position.set(
+      player.x + this.sunDirection.x * 140,
+      player.y + this.sunDirection.y * 140,
+      player.z + this.sunDirection.z * 140,
+    );
+    this.sunLight.target.position.set(player.x, player.y, player.z);
+    this.sunLight.target.updateMatrixWorld();
+    this.sunLight.intensity = 2.15 * (1 - night) + 0.04;
+    this.sunLight.color.copy(this.warmSunColor).lerp(this.noonSunColor, Math.min(1, Math.abs(this.sunDirection.y) * 1.6));
+    this.hemisphereLight.intensity = 0.38 + (1 - night) * 0.72;
+    this.hemisphereLight.color.copy(this.dayAmbientColor).lerp(this.nightAmbientColor, night);
+    this.hemisphereLight.groundColor.copy(this.dayGroundColor).lerp(this.nightGroundColor, night);
+    this.skyMaterial.uniforms.uSunDirection.value.copy(this.sunDirection);
+    this.skyMaterial.uniforms.uNight.value = night;
+  }
+
   createClouds() {
     const group = new THREE.Group();
-    const material = new THREE.MeshBasicMaterial({
+    const material = new THREE.MeshLambertMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.82,
       fog: true,
     });
     this.cloudMat = material;
@@ -149,6 +339,8 @@ export class Engine {
         63 + Math.random() * 8,
         Math.random() * WORLD_SIZE * 1.8 - WORLD_SIZE * 0.4,
       );
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
       group.add(mesh);
     }
     this.clouds = group;
@@ -197,6 +389,17 @@ export class Engine {
     if (!this.renderer || !this.canvas) return;
     const width = this.canvas.clientWidth || window.innerWidth;
     const height = this.canvas.clientHeight || window.innerHeight;
+    const maxPixelRatio = width < 760 ? 1.35 : 1.75;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
+    const shadowSize = width < 760 ? 512 : 1024;
+    if (this.sunLight && this.sunLight.shadow.mapSize.x !== shadowSize) {
+      this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
+      if (this.sunLight.shadow.map) {
+        this.sunLight.shadow.map.dispose();
+        this.sunLight.shadow.map = null;
+      }
+      this.sunLight.shadow.needsUpdate = true;
+    }
     this.renderer.setSize(width, height, false);
     if (this.camera) {
       this.camera.aspect = width / Math.max(1, height);
@@ -372,6 +575,7 @@ export class Engine {
     if (!hit) return;
     const def = BLOCKS[hit.id];
     if (!def || def.unbreakable) return;
+    this.particles?.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, hit.id, 9);
     this.world.set(hit.x, hit.y, hit.z, 0);
     playBreak();
   }
@@ -381,6 +585,10 @@ export class Engine {
     const direction = new THREE.Vector3();
     this.camera.getWorldDirection(direction);
     const result = this.mobs.tryAttack(this.camera.position, direction);
+    if (result) {
+      const position = this.camera.position.clone().addScaledVector(direction, 2);
+      this.particles?.burst(position.x, position.y, position.z, "mob", 7, 0.8);
+    }
     if (result === "kill" && this.survival) this.survival.kills += 1;
   }
 
@@ -411,6 +619,7 @@ export class Engine {
 
     const { x, y, z, id } = this.mining;
     this.mining = null;
+    this.particles?.burst(x + 0.5, y + 0.5, z + 0.5, id, 9);
     this.world.set(x, y, z, 0);
     playBreak();
     const drop = dropFor(id);
@@ -441,6 +650,7 @@ export class Engine {
     if (overlaps) return false;
 
     this.world.set(x, y, z, id);
+    this.particles?.burst(x + 0.5, y + 0.5, z + 0.5, id, 4, 0.45);
     playPlace();
     return true;
   }
@@ -525,14 +735,9 @@ export class Engine {
     this.timeOfDay = (this.timeOfDay + dt / DAY_LENGTH) % 1;
     const n = this.nightness();
     this.skyColor.copy(this.dayColor).lerp(this.nightColor, n);
-    this.scene.background.copy(this.skyColor);
     this.scene.fog.color.copy(this.skyColor);
-    const dim = 1 - 0.62 * n;
-    this.materials.opaque.color.setScalar(dim);
-    this.materials.water.color.setScalar(dim);
-    this.materials.glass.color.setScalar(dim);
-    this.materials.leaves.color.setScalar(dim);
-    if (this.cloudMat) this.cloudMat.color.setScalar(1 - 0.55 * n);
+    if (this.cloudMat) this.cloudMat.color.setScalar(1 - 0.42 * n);
+    this.updateLighting();
   }
 
   pushHud() {
@@ -574,6 +779,21 @@ export class Engine {
       );
       this.camera.rotation.y = this.player.yaw;
       this.camera.rotation.x = this.player.pitch;
+    }
+    if (this.skyDome) this.skyDome.position.copy(this.camera.position);
+    if (this.skyMaterial) this.skyMaterial.uniforms.uTime.value = now * 0.001;
+    if (this.waterShader) this.waterShader.uniforms.uWaveTime.value = now * 0.001;
+    this.particles?.update(dt);
+    if (this.sunLight && this.player) {
+      const position = this.player.pos;
+      this.sunLight.position.set(
+        position.x + this.sunDirection.x * 140,
+        position.y + this.sunDirection.y * 140,
+        position.z + this.sunDirection.z * 140,
+      );
+      this.sunLight.target.position.set(position.x, position.y, position.z);
+      this.shadowFrame++;
+      if (this.shadowFrame % 4 === 0) this.sunLight.shadow.needsUpdate = true;
     }
 
     const moving =
@@ -666,9 +886,14 @@ export class Engine {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
     if (this.mobs) this.mobs.dispose();
     if (this.hand) this.hand.dispose();
+    if (this.particles) this.particles.dispose();
     if (this.world) this.world.dispose();
     if (this.atlas) this.atlas.dispose();
     if (this.materials) Object.values(this.materials).forEach((m) => m.dispose());
+    if (this.skyDome) {
+      this.skyDome.geometry.dispose();
+      this.skyMaterial.dispose();
+    }
     if (this.highlight) {
       this.highlight.geometry.dispose();
       this.highlight.material.dispose();

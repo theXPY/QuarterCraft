@@ -9,9 +9,9 @@ const MODES = [
     id: "survival",
     name: "Survival",
     icon: Sword,
-    tagline: "Mine by hand, gather what you break, and outlast the night.",
+    tagline: "Mine by hand, collect available drops, and outlast the night.",
     bullets: [
-      "Hold to mine, every block lands in your hotbar",
+      "Mine blocks to collect their available drops",
       "Health, hunger, drowning and fall damage",
       "Zombies hunt you once the sun goes down",
     ],
@@ -23,7 +23,7 @@ const MODES = [
     tagline: "Unlimited blocks, instant mining, free flight.",
     bullets: [
       "Ten block types, endless stacks",
-      "Break anything in one click",
+      "Break regular blocks instantly; bedrock is unbreakable",
       "Double tap space to fly",
     ],
   },

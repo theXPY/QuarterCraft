@@ -1,6 +1,6 @@
 export const AIR = 0;
 
-// Tile indices into the 4x4 texture atlas built in textures.js
+// Tile indices into the 5x4 texture atlas built in textures.js
 export const BLOCKS = {
   0: { name: "Air", solid: false },
   1: { name: "Grass Block", tiles: { top: 0, side: 1, bottom: 2 }, solid: true },
@@ -33,15 +33,31 @@ export const BLOCKS = {
     solid: true,
     unbreakable: true,
   },
+  15: {
+    name: "Crafting Table",
+    tiles: { top: 16, side: 17, bottom: 9 },
+    solid: true,
+    craftingStation: true,
+  },
 };
 
-export const HOTBAR = [1, 4, 3, 5, 8, 6, 7, 10, 11, 12];
+export const HOTBAR = [1, 4, 3, 5, 8, 6, 7, 10, 11, 12, 15];
 
 // Items that are not blocks (kept outside the block id range).
 export const APPLE = 100;
+export const STICK = 101;
+export const WOODEN_PICKAXE = 102;
+export const STONE_PICKAXE = 103;
+export const CRAFTING_TABLE = 15;
+
 export const ITEMS = {
   [APPLE]: { name: "Apple", food: 6 },
+  [STICK]: { name: "Stick" },
+  [WOODEN_PICKAXE]: { name: "Wooden Pickaxe", maxDurability: 59, miningMultiplier: 0.55 },
+  [STONE_PICKAXE]: { name: "Stone Pickaxe", maxDurability: 131, miningMultiplier: 0.35 },
 };
+
+export const PICKAXE_MINEABLE = new Set([3, 4, 11]);
 
 // Seconds of mining needed per block in survival mode.
 export const HARDNESS = {
@@ -70,7 +86,7 @@ export function itemName(id) {
   return BLOCKS[id]?.name || ITEMS[id]?.name || "Item";
 }
 
-export const HOTBAR_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+export const HOTBAR_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "V"];
 
 export function renderLayer(id) {
   const def = BLOCKS[id];

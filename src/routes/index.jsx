@@ -32,7 +32,8 @@ const CONTROLS = [
   { keys: ["W", "×2"], label: "Sprint" },
   { keys: ["Left click"], label: "Mine block" },
   { keys: ["Right click"], label: "Place block" },
-  { keys: ["1 – 0"], label: "Choose block" },
+  { keys: ["1 – 0 + V"], label: "Choose hotbar slot" },
+  { keys: ["C"], label: "Craft in Survival" },
 ];
 
 const PILLARS = [
@@ -44,7 +45,7 @@ const PILLARS = [
   {
     icon: Blocks,
     title: "Build",
-    body: "Place ten block types from your hotbar. Stack a tower, carve a cave, raise a house.",
+    body: "Place eleven block types. Turn logs into planks, craft a table, then make pickaxes for mining stone.",
   },
   {
     icon: Mountain,

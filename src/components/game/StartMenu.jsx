@@ -12,6 +12,8 @@ const MODES = [
     tagline: "Mine by hand, collect available drops, and outlast the night.",
     bullets: [
       "Mine blocks to collect their available drops",
+      "Craft planks, sticks and a crafting table",
+      "Make wooden and stone pickaxes for faster stone mining",
       "Health, hunger, drowning and fall damage",
       "Zombies hunt you once the sun goes down",
     ],
@@ -22,7 +24,7 @@ const MODES = [
     icon: Sparkles,
     tagline: "Unlimited blocks, instant mining, free flight.",
     bullets: [
-      "Ten block types, endless stacks",
+      "Eleven block types, endless stacks",
       "Break regular blocks instantly; bedrock is unbreakable",
       "Double tap space to fly",
     ],
@@ -35,7 +37,8 @@ const CONTROLS = {
     ["Space", "Jump"],
     ["Left click", "Mine / attack"],
     ["Right click", "Place / eat"],
-    ["1 – 0", "Hotbar"],
+    ["C", "Craft"],
+    ["1 – 0 + V", "Hotbar"],
     ["Esc", "Pause"],
   ],
   creative: [
@@ -44,7 +47,7 @@ const CONTROLS = {
     ["Space ×2", "Fly"],
     ["Left click", "Break"],
     ["Right click", "Place"],
-    ["1 – 0", "Hotbar"],
+    ["1 – 0 + V", "Hotbar"],
   ],
 };
 

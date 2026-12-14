@@ -2,6 +2,8 @@
 
 QuarterCraft is a single-player voxel sandbox that runs in the browser. The landing page is `/`, and the game is available at `/play`. Worlds are generated locally in the browser.
 
+Survival includes a small crafting progression: press `C` to open pocket crafting, turn logs into planks and sticks, and make a crafting table. Place and right-click the table to craft durable wooden and stone pickaxes. The hotbar uses `1`–`0` and `V`.
+
 ## Run locally
 
 ```bash

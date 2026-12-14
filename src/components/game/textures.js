@@ -1,8 +1,15 @@
 import * as THREE from "three";
-import { BLOCKS, APPLE } from "./blocks";
+import {
+  APPLE,
+  BLOCKS,
+  ITEMS,
+  STICK,
+  STONE_PICKAXE,
+  WOODEN_PICKAXE,
+} from "./blocks";
 
 const TILE = 16;
-const COLS = 4;
+const COLS = 5;
 const ROWS = 4;
 
 let atlasCanvas = null;
@@ -215,6 +222,59 @@ function paintBedrock(ctx, ox, oy, rand) {
   }
 }
 
+function paintCraftingTop(ctx, ox, oy, rand) {
+  fillNoise(ctx, ox, oy, "#b08048", 0.14, rand);
+  ctx.fillStyle = "rgba(65,44,25,0.75)";
+  ctx.fillRect(ox + 2, oy + 2, 12, 1);
+  ctx.fillRect(ox + 2, oy + 13, 12, 1);
+  ctx.fillRect(ox + 2, oy + 2, 1, 12);
+  ctx.fillRect(ox + 13, oy + 2, 1, 12);
+  ctx.fillRect(ox + 7, oy + 3, 1, 10);
+  ctx.fillRect(ox + 3, oy + 7, 10, 1);
+  ctx.fillStyle = "rgba(235,202,145,0.75)";
+  ctx.fillRect(ox + 4, oy + 4, 2, 2);
+  ctx.fillRect(ox + 10, oy + 10, 2, 2);
+}
+
+function paintCraftingSide(ctx, ox, oy, rand) {
+  fillNoise(ctx, ox, oy, "#795332", 0.16, rand);
+  ctx.fillStyle = "rgba(46,31,20,0.7)";
+  ctx.fillRect(ox, oy + 2, TILE, 2);
+  ctx.fillRect(ox, oy + 13, TILE, 2);
+  ctx.fillRect(ox + 3, oy + 5, 10, 1);
+  ctx.fillRect(ox + 3, oy + 10, 10, 1);
+  ctx.fillRect(ox + 7, oy + 5, 1, 6);
+  ctx.fillStyle = "rgba(196,151,95,0.7)";
+  ctx.fillRect(ox + 4, oy + 6, 2, 2);
+  ctx.fillRect(ox + 10, oy + 8, 2, 2);
+}
+
+function paintItemIcon(ctx, id) {
+  ctx.clearRect(0, 0, TILE, TILE);
+  if (id === STICK) {
+    ctx.fillStyle = "#573a22";
+    ctx.fillRect(4, 11, 3, 3);
+    ctx.fillRect(6, 8, 3, 3);
+    ctx.fillRect(8, 5, 3, 3);
+    ctx.fillStyle = "#b08048";
+    ctx.fillRect(5, 10, 3, 3);
+    ctx.fillRect(7, 7, 3, 3);
+    ctx.fillRect(9, 4, 3, 3);
+    return;
+  }
+
+  const headColor = id === STONE_PICKAXE ? "#8d8d8d" : "#b08048";
+  ctx.fillStyle = "#573a22";
+  ctx.fillRect(7, 7, 2, 2);
+  ctx.fillRect(6, 9, 2, 2);
+  ctx.fillRect(5, 11, 2, 2);
+  ctx.fillStyle = headColor;
+  ctx.fillRect(3, 3, 10, 2);
+  ctx.fillRect(2, 4, 3, 3);
+  ctx.fillRect(6, 5, 3, 2);
+  ctx.fillRect(11, 4, 3, 3);
+}
+
 export function getAtlasCanvas() {
   if (atlasCanvas) return atlasCanvas;
   const canvas = document.createElement("canvas");
@@ -241,6 +301,8 @@ export function getAtlasCanvas() {
     (ox, oy) => paintSnow(ctx, ox, oy, rand),
     (ox, oy) => paintGravel(ctx, ox, oy, rand),
     (ox, oy) => paintBedrock(ctx, ox, oy, rand),
+    (ox, oy) => paintCraftingTop(ctx, ox, oy, rand),
+    (ox, oy) => paintCraftingSide(ctx, ox, oy, rand),
   ];
 
   painters.forEach((paint, i) => {
@@ -313,12 +375,13 @@ export function createBlockTexture(id) {
 
 export function getBlockIcon(id) {
   if (iconCache.has(id)) return iconCache.get(id);
-  if (id === APPLE) {
+  if (id === APPLE || ITEMS[id]) {
     const canvas = document.createElement("canvas");
     canvas.width = TILE;
     canvas.height = TILE;
     const ctx = canvas.getContext("2d");
-    paintApple(ctx, 0, 0);
+    if (id === APPLE) paintApple(ctx, 0, 0);
+    else paintItemIcon(ctx, id);
     const url = canvas.toDataURL();
     iconCache.set(id, url);
     return url;

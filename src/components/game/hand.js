@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { skinById } from "./skins";
 import { createBlockTexture } from "./textures";
+import { BLOCKS, STICK, STONE_PICKAXE, WOODEN_PICKAXE } from "./blocks";
 
 const BASE = { x: 0.3, y: -0.34, z: -0.6 };
 const BASE_ROT = { x: -0.05, y: -0.5, z: 0.22 };
@@ -25,6 +26,11 @@ export class Hand {
     this.upperGeo = new THREE.BoxGeometry(0.22, 0.42, 0.22);
     this.fistGeo = new THREE.BoxGeometry(0.23, 0.24, 0.23);
     this.blockGeo = new THREE.BoxGeometry(0.34, 0.34, 0.34);
+    this.toolHandleGeo = new THREE.BoxGeometry(0.055, 0.34, 0.055);
+    this.toolHeadGeo = new THREE.BoxGeometry(0.34, 0.075, 0.075);
+    this.toolHandleMat = new THREE.MeshLambertMaterial({ color: 0x80552f });
+    this.woodToolHeadMat = new THREE.MeshLambertMaterial({ color: 0xb08048 });
+    this.stoneToolHeadMat = new THREE.MeshLambertMaterial({ color: 0x8d8d8d });
 
     this.upper = new THREE.Mesh(this.upperGeo, this.sleeveMat);
     this.upper.position.set(0, -0.19, 0);
@@ -35,6 +41,15 @@ export class Hand {
     this.holder = new THREE.Group();
     this.holder.position.set(0, 0.34, -0.02);
     this.root.add(this.holder);
+    this.tool = new THREE.Group();
+    this.toolHandle = new THREE.Mesh(this.toolHandleGeo, this.toolHandleMat);
+    this.toolHandle.position.set(0, -0.01, 0);
+    this.toolHead = new THREE.Mesh(this.toolHeadGeo, this.woodToolHeadMat);
+    this.toolHead.position.set(0, 0.13, 0);
+    this.toolHead.rotation.z = -0.15;
+    this.tool.add(this.toolHandle, this.toolHead);
+    this.tool.visible = false;
+    this.holder.add(this.tool);
 
     this.block = null;
     this.blockMat = null;
@@ -54,6 +69,8 @@ export class Hand {
   setItem(blockId) {
     if (blockId === this.itemId) return;
     this.itemId = blockId;
+    this.tool.visible = false;
+    this.toolHead.visible = true;
     if (this.block) {
       this.holder.remove(this.block);
       this.block = null;
@@ -63,6 +80,14 @@ export class Hand {
       this.blockMat = null;
     }
     if (!blockId) return;
+    if (blockId === STICK || blockId === WOODEN_PICKAXE || blockId === STONE_PICKAXE) {
+      this.toolHead.visible = blockId !== STICK;
+      this.toolHead.material =
+        blockId === STONE_PICKAXE ? this.stoneToolHeadMat : this.woodToolHeadMat;
+      this.tool.visible = true;
+      return;
+    }
+    if (!BLOCKS[blockId]) return;
     const texture = createBlockTexture(blockId);
     if (!texture) return;
     this.blockMat = new THREE.MeshLambertMaterial({ map: texture });
@@ -105,6 +130,11 @@ export class Hand {
     this.upperGeo.dispose();
     this.fistGeo.dispose();
     this.blockGeo.dispose();
+    this.toolHandleGeo.dispose();
+    this.toolHeadGeo.dispose();
+    this.toolHandleMat.dispose();
+    this.woodToolHeadMat.dispose();
+    this.stoneToolHeadMat.dispose();
     this.sleeveMat.dispose();
     this.skinMat.dispose();
     if (this.blockMat) this.blockMat.dispose();

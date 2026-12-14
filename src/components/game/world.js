@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { fbm2, hash2 } from "./noise";
 import { BLOCKS } from "./blocks";
+import { ATLAS_COLS, ATLAS_ROWS } from "./textures";
 
 export const CHUNK_SIZE = 16;
 export const CHUNKS = 8;
@@ -357,13 +358,13 @@ export class World {
             }
 
             const tile = f === 2 ? def.tiles.top : f === 3 ? def.tiles.bottom : def.tiles.side;
-            const tx = tile % 4;
-            const ty = Math.floor(tile / 4);
+            const tx = tile % ATLAS_COLS;
+            const ty = Math.floor(tile / ATLAS_COLS);
             const pad = 0.0006;
-            const u0 = (tx + pad) / 4;
-            const u1 = (tx + 1 - pad) / 4;
-            const v1 = 1 - ty / 4;
-            const v0 = 1 - (ty + 1) / 4;
+            const u0 = (tx + pad) / ATLAS_COLS;
+            const u1 = (tx + 1 - pad) / ATLAS_COLS;
+            const v1 = 1 - ty / ATLAS_ROWS;
+            const v0 = 1 - (ty + 1) / ATLAS_ROWS;
             const uvs = [
               [u0, v0],
               [u1, v0],

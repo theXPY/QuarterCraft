@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Engine } from "./engine";
-import { APPLE, HOTBAR } from "./blocks";
+import {
+  APPLE,
+  HOTBAR,
+  STICK,
+  STONE_PICKAXE,
+  WOODEN_PICKAXE,
+} from "./blocks";
 import { getBlockIcons } from "./textures";
 import { Inventory } from "./inventory";
 import { DEFAULT_SKIN } from "./skins";
 import Hotbar from "./Hotbar";
 import SurvivalHud from "./SurvivalHud";
 import GameOverlay from "./GameOverlay";
+import CraftingPanel from "./CraftingPanel";
 
 const HOTKEY_MAP = {
   Digit1: 0,
@@ -19,6 +26,7 @@ const HOTKEY_MAP = {
   Digit8: 7,
   Digit9: 8,
   Digit0: 9,
+  KeyV: 10,
 };
 
 const MODES = ["survival", "creative"];
@@ -46,7 +54,7 @@ function randomSeed() {
 
 const HINTS = {
   survival:
-    "Hold left click to mine · Right click to place or eat · Left click a zombie to fight · 1 – 0 to pick a slot",
+    "Hold left click to mine · Right click to place or eat · C to craft · 1 – 0 + V to choose a slot",
   creative:
     "Move the mouse to look · Left click mine · Right click place · Scroll to pick a block",
 };
@@ -72,12 +80,16 @@ export default function Game() {
   const [hud, setHud] = useState(null);
   const [dead, setDead] = useState(false);
   const [error, setError] = useState(null);
+  const [craftingStation, setCraftingStation] = useState(null);
   const [inv, setInv] = useState(() => inventoryRef.current.snapshot());
 
   const skinRef = useRef(skin);
   skinRef.current = skin;
 
-  const icons = useMemo(() => getBlockIcons([...HOTBAR, APPLE]), []);
+  const icons = useMemo(
+    () => getBlockIcons([...HOTBAR, APPLE, STICK, WOODEN_PICKAXE, STONE_PICKAXE]),
+    [],
+  );
   const slots = useMemo(
     () => (mode === "survival" ? inv : HOTBAR.map((id) => ({ id, count: null }))),
     [mode, inv],
@@ -96,11 +108,13 @@ export default function Game() {
     setProgress(0);
     setActive(false);
     setError(null);
+    setCraftingStation(null);
 
     const engine = new Engine(canvas, {
       seed,
       mode,
       skin: skinRef.current,
+      inventory: inventoryRef.current,
       onProgress: setProgress,
       onReady: () => setReady(true),
       onLockChange: (isActive, isPointerLocked) => {
@@ -111,6 +125,7 @@ export default function Game() {
       onStats: setStats,
       onSurvival: setHud,
       onInventory: () => setInv(inventoryRef.current.snapshot()),
+      onCrafting: setCraftingStation,
       onDeath: () => setDead(true),
     });
     engineRef.current = engine;
@@ -140,7 +155,13 @@ export default function Game() {
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.code in HOTKEY_MAP) setSelected(HOTKEY_MAP[event.code]);
+      if (event.code === "Escape" && craftingStation) {
+        engineRef.current?.closeCrafting();
+        return;
+      }
+      if (event.code in HOTKEY_MAP && HOTKEY_MAP[event.code] < slots.length) {
+        setSelected(HOTKEY_MAP[event.code]);
+      }
     };
     const onWheel = (event) => {
       if (!engineRef.current?.active) return;
@@ -155,7 +176,7 @@ export default function Game() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("wheel", onWheel);
     };
-  }, [slots.length]);
+  }, [slots.length, craftingStation]);
 
   const handlePlay = useCallback(() => {
     engineRef.current?.requestLock();
@@ -224,22 +245,34 @@ export default function Game() {
         </div>
       )}
 
-      <GameOverlay
-        error={error}
-        dead={dead}
-        ready={ready}
-        active={active}
-        progress={progress}
-        seed={seed}
-        mode={mode}
-        skin={skin}
-        hud={hud}
-        onPlay={handlePlay}
-        onNewWorld={handleNewWorld}
-        onMode={handleMode}
-        onSkin={setSkin}
-        onRespawn={handleRespawn}
-      />
+      {!craftingStation && (
+        <GameOverlay
+          error={error}
+          dead={dead}
+          ready={ready}
+          active={active}
+          progress={progress}
+          seed={seed}
+          mode={mode}
+          skin={skin}
+          hud={hud}
+          onPlay={handlePlay}
+          onNewWorld={handleNewWorld}
+          onMode={handleMode}
+          onSkin={setSkin}
+          onRespawn={handleRespawn}
+        />
+      )}
+      {craftingStation && (
+        <CraftingPanel
+          station={craftingStation}
+          inventory={inv}
+          icons={icons}
+          canCraft={(id) => engineRef.current?.canCraft(id) ?? false}
+          onCraft={(id) => engineRef.current?.craft(id)}
+          onClose={() => engineRef.current?.closeCrafting()}
+        />
+      )}
     </div>
   );
 }

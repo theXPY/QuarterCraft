@@ -2,12 +2,21 @@ import * as THREE from "three";
 import { World, WORLD_SIZE, SEA_LEVEL, WATER_ID } from "./world";
 import { Player, EYE_HEIGHT } from "./player";
 import { createAtlasTexture } from "./textures";
-import { BLOCKS, HOTBAR, APPLE, HARDNESS, dropFor } from "./blocks";
+import {
+  APPLE,
+  BLOCKS,
+  HARDNESS,
+  HOTBAR,
+  ITEMS,
+  PICKAXE_MINEABLE,
+  dropFor,
+} from "./blocks";
 import { playBreak, playPlace, playHit } from "./sfx";
 import { Survival } from "./survival";
 import { MobManager } from "./mobs";
 import { Hand } from "./hand";
 import { ParticleSystem } from "./particles";
+import { CRAFTING_RECIPES } from "./recipes";
 
 const SKY = 0x9ecfe8;
 const NIGHT_SKY = 0x0a1024;
@@ -65,6 +74,7 @@ export class Engine {
     this.mode = opts.mode ?? "creative";
     this.skin = opts.skin ?? "classic";
     this.inventory = opts.inventory ?? null;
+    this.craftingStation = null;
     this.slot = 0;
     this.mouseDown = false;
     this.mining = null;
@@ -487,7 +497,11 @@ export class Engine {
         this.breakBlock();
       }
     } else if (event.button === 2) {
-      if (this.mode === "survival") this.useSelected();
+      if (this.mode === "survival") {
+        const hit = this.getHit();
+        if (hit && BLOCKS[hit.id]?.craftingStation) this.openCrafting("table");
+        else this.useSelected();
+      }
       else this.placeBlock();
     }
   }
@@ -501,6 +515,11 @@ export class Engine {
   onKeyDown(event) {
     const code = event.code;
     if (code === "Space" && this.active) event.preventDefault();
+    if (code === "KeyC" && this.active && this.mode === "survival") {
+      event.preventDefault();
+      this.openCrafting("hand");
+      return;
+    }
 
     if (code === "Escape" && this.fallback && this.active) {
       this.setActive(false);
@@ -550,7 +569,45 @@ export class Engine {
 
   updateHandItem() {
     const id = this.currentItemId();
-    this.hand?.setItem(BLOCKS[id] ? id : null);
+    this.hand?.setItem(BLOCKS[id] || ITEMS[id] ? id : null);
+  }
+
+  openCrafting(station) {
+    if (this.mode !== "survival" || this.craftingStation) return;
+    this.craftingStation = station;
+    this.setActive(false);
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
+    this.opts.onCrafting?.(station);
+  }
+
+  closeCrafting() {
+    if (!this.craftingStation) return;
+    this.craftingStation = null;
+    this.opts.onCrafting?.(null);
+  }
+
+  canCraft(recipeId) {
+    if (this.mode !== "survival" || !this.craftingStation || !this.inventory) return false;
+    const recipe = CRAFTING_RECIPES.find((entry) => entry.id === recipeId);
+    if (!recipe || (recipe.station === "table" && this.craftingStation !== "table")) return false;
+    if (!recipe.ingredients.every(({ id, count }) => this.inventory.count(id) >= count)) return false;
+    return this.inventory.canAddAfter(
+      recipe.output.id,
+      recipe.output.count,
+      recipe.ingredients,
+    );
+  }
+
+  craft(recipeId) {
+    if (!this.canCraft(recipeId)) return false;
+    const recipe = CRAFTING_RECIPES.find((entry) => entry.id === recipeId);
+    recipe.ingredients.forEach(({ id, count }) => this.inventory.remove(id, count));
+    const added = this.inventory.add(recipe.output.id, recipe.output.count);
+    if (!added) return false;
+    this.updateHandItem();
+    this.opts.onInventory?.();
+    playPlace();
+    return true;
   }
 
   setSlot(index) {
@@ -605,26 +662,39 @@ export class Engine {
       this.mining.y !== hit.y ||
       this.mining.z !== hit.z
     ) {
+      const selected = this.inventory?.at(this.slot);
+      const tool = ITEMS[selected?.id];
+      const miningMultiplier =
+        PICKAXE_MINEABLE.has(hit.id) && tool?.miningMultiplier ? tool.miningMultiplier : 1;
       this.mining = {
         x: hit.x,
         y: hit.y,
         z: hit.z,
         id: hit.id,
         progress: 0,
-        duration: HARDNESS[hit.id] ?? 0.6,
+        duration: (HARDNESS[hit.id] ?? 0.6) * miningMultiplier,
       };
     }
     this.mining.progress += dt;
     if (this.mining.progress < this.mining.duration) return;
 
     const { x, y, z, id } = this.mining;
+    const selected = this.inventory?.at(this.slot);
+    const tool = ITEMS[selected?.id];
+    const canHarvest = !PICKAXE_MINEABLE.has(id) || !!tool?.miningMultiplier;
     this.mining = null;
     this.particles?.burst(x + 0.5, y + 0.5, z + 0.5, id, 9);
     this.world.set(x, y, z, 0);
     playBreak();
     const drop = dropFor(id);
-    if (drop && this.inventory) {
-      this.inventory.add(drop);
+    let inventoryChanged = false;
+    if (drop && canHarvest && this.inventory) {
+      inventoryChanged = this.inventory.add(drop) || inventoryChanged;
+    }
+    if (PICKAXE_MINEABLE.has(id) && tool?.miningMultiplier && this.inventory?.damageAt(this.slot)) {
+      inventoryChanged = true;
+    }
+    if (inventoryChanged) {
       this.opts.onInventory?.();
       this.updateHandItem();
     }

@@ -1,0 +1,45 @@
+import { CRAFTING_TABLE, STICK, STONE_PICKAXE, WOODEN_PICKAXE } from "./blocks";
+
+export const CRAFTING_RECIPES = [
+  {
+    id: "oak-planks",
+    name: "Oak Planks",
+    station: "hand",
+    ingredients: [{ id: 6, count: 1 }],
+    output: { id: 8, count: 4 },
+  },
+  {
+    id: "sticks",
+    name: "Sticks",
+    station: "hand",
+    ingredients: [{ id: 8, count: 2 }],
+    output: { id: STICK, count: 4 },
+  },
+  {
+    id: "crafting-table",
+    name: "Crafting Table",
+    station: "hand",
+    ingredients: [{ id: 8, count: 4 }],
+    output: { id: CRAFTING_TABLE, count: 1 },
+  },
+  {
+    id: "wooden-pickaxe",
+    name: "Wooden Pickaxe",
+    station: "table",
+    ingredients: [
+      { id: 8, count: 3 },
+      { id: STICK, count: 2 },
+    ],
+    output: { id: WOODEN_PICKAXE, count: 1 },
+  },
+  {
+    id: "stone-pickaxe",
+    name: "Stone Pickaxe",
+    station: "table",
+    ingredients: [
+      { id: 4, count: 3 },
+      { id: STICK, count: 2 },
+    ],
+    output: { id: STONE_PICKAXE, count: 1 },
+  },
+];

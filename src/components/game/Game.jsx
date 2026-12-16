@@ -72,6 +72,22 @@ function readStorySave() {
   }
 }
 
+function getWorldSaveKey(mode, seed) {
+  return `qc:world:v1:${mode}:${seed}`;
+}
+
+function readWorldSave(mode, seed) {
+  const stored = readStored(getWorldSaveKey(mode, seed), "");
+  if (!stored) return null;
+  try {
+    const save = JSON.parse(stored);
+    if (!save || save.version !== 1 || save.seed !== seed) return null;
+    return save;
+  } catch {
+    return null;
+  }
+}
+
 const HINTS = {
   survival:
     "Hold left click to mine · Right click to place or eat · C to craft · 1 – 0 + V to choose a slot",
@@ -86,6 +102,7 @@ export default function Game() {
   const engineRef = useRef(null);
   const inventoryRef = useRef(null);
   const noticeTimerRef = useRef(null);
+  const worldImportRef = useRef(null);
   if (!inventoryRef.current) inventoryRef.current = new Inventory();
 
   const [storySave, setStorySave] = useState(readStorySave);
@@ -96,7 +113,11 @@ export default function Game() {
     return MODES.includes(stored) ? stored : "survival";
   });
   const [skin, setSkin] = useState(() => readStored("qc:skin", DEFAULT_SKIN));
-  const [seed, setSeed] = useState(() => (mode === "story" ? STORY_WORLD_SEED : randomSeed()));
+  const [seed, setSeed] = useState(() => {
+    if (mode === "story") return STORY_WORLD_SEED;
+    const stored = Number.parseInt(readStored(`qc:seed:${mode}`, ""), 10);
+    return Number.isInteger(stored) ? stored : randomSeed();
+  });
   const [worldRevision, setWorldRevision] = useState(0);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
@@ -156,7 +177,12 @@ export default function Game() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    inventoryRef.current.restore(mode === "story" ? storySaveRef.current.inventory : []);
+    const worldSave = mode === "story" ? null : readWorldSave(mode, seed);
+    inventoryRef.current.restore(
+      mode === "story"
+        ? storySaveRef.current.inventory
+        : worldSave?.inventory ?? [],
+    );
     setInv(inventoryRef.current.snapshot());
     setSelected(0);
     setHud(null);
@@ -176,6 +202,7 @@ export default function Game() {
       mode,
       storyMode: mode === "story",
       storySave: storySaveRef.current,
+      worldSave,
       skin: skinRef.current,
       inventory: inventoryRef.current,
       onProgress: setProgress,
@@ -191,6 +218,11 @@ export default function Game() {
         const snapshot = inventoryRef.current.snapshot();
         setInv(snapshot);
         if (mode === "story") updateStorySave({ inventory: snapshot });
+        else engineRef.current?.scheduleWorldSave();
+      },
+      onWorldSave: (save) => {
+        if (!save || mode === "story") return;
+        store(getWorldSaveKey(mode, seed), JSON.stringify(save));
       },
       onCrafting: setCraftingStation,
       onStorySave: updateStorySave,
@@ -278,7 +310,9 @@ export default function Game() {
       setWorldRevision((revision) => revision + 1);
       return;
     }
-    setSeed(randomSeed());
+    const next = randomSeed();
+    store(`qc:seed:${mode}`, String(next));
+    setSeed(next);
   }, [mode]);
 
   const handleMode = useCallback((next) => {
@@ -287,7 +321,14 @@ export default function Game() {
     setStoryDialogue(null);
     setStoryChoiceOpen(false);
     setStoryNotice("");
-    if (next === "story") setSeed(storySaveRef.current.seed);
+    if (next === "story") {
+      setSeed(storySaveRef.current.seed);
+    } else {
+      const stored = Number.parseInt(readStored(`qc:seed:${next}`, ""), 10);
+      const nextSeed = Number.isInteger(stored) ? stored : randomSeed();
+      if (!Number.isInteger(stored)) store(`qc:seed:${next}`, String(nextSeed));
+      setSeed(nextSeed);
+    }
     setMode(next);
   }, [mode]);
 
@@ -296,8 +337,66 @@ export default function Game() {
     engineRef.current?.requestLock();
   }, []);
 
+  const handleExportWorld = useCallback(() => {
+    if (mode === "story") {
+      const blob = new Blob([JSON.stringify(storySave, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "quartercraft-story-save.json";
+      anchor.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
+    const state = engineRef.current?.exportWorldState();
+    if (!state) return;
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `quartercraft-${mode}-${seed}.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }, [mode, seed, storySave]);
+
+  const handleImportWorld = useCallback((event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    file.text().then((text) => {
+      try {
+        const save = JSON.parse(text);
+        if (save?.version !== 1) throw new Error("Unsupported save format");
+        if (mode === "story") {
+          if (!save.seed || typeof save.stage !== "string") throw new Error("Not a Story save");
+          const next = sanitizeStorySave(save);
+          store(STORY_SAVE_KEY, JSON.stringify(next));
+          setStorySave(next);
+          setSeed(STORY_WORLD_SEED);
+          setWorldRevision((revision) => revision + 1);
+        } else {
+          if (!Number.isInteger(save.seed) || save.mode !== mode) throw new Error("Not a save for this mode");
+          store(`qc:seed:${mode}`, String(save.seed));
+          store(getWorldSaveKey(mode, save.seed), JSON.stringify(save));
+          setSeed(save.seed);
+          setWorldRevision((revision) => revision + 1);
+        }
+      } catch (error) {
+        window.alert(error?.message || "Could not read world save.");
+      } finally {
+        event.target.value = "";
+      }
+    });
+  }, [mode]);
+
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#0b0d09] select-none">
+      <input
+        ref={worldImportRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={handleImportWorld}
+      />
       <canvas
         key={`${seed}-${mode}-${worldRevision}`}
         ref={canvasRef}
@@ -363,6 +462,8 @@ export default function Game() {
           onMode={handleMode}
           onSkin={setSkin}
           onRespawn={handleRespawn}
+          onExportWorld={handleExportWorld}
+          onImportWorld={() => worldImportRef.current?.click()}
         />
       )}
       {craftingStation && (

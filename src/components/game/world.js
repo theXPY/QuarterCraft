@@ -40,6 +40,7 @@ export class World {
     this.materials = null;
     this.autoRebuild = false;
     this.dirty = new Set();
+    this.edits = new Map();
     this.biome = new Uint8Array(WORLD_SIZE * WORLD_SIZE);
     this.light = new Uint8Array(WORLD_SIZE * WORLD_SIZE * WORLD_HEIGHT);
   }
@@ -75,6 +76,7 @@ export class World {
       return;
     }
     this.data[this.index(x, y, z)] = value;
+    if (this.autoRebuild) this.edits.set(`${x},${y},${z}`, value);
     if (!this.autoRebuild) return;
     this.relight(x, y, z);
 
@@ -100,6 +102,7 @@ export class World {
         return;
       }
       this.data[this.index(x, y, z)] = value;
+      if (this.autoRebuild) this.edits.set(`${x},${y},${z}`, value);
       minX = Math.min(minX, x);
       minZ = Math.min(minZ, z);
       maxX = Math.max(maxX, x);
@@ -116,6 +119,34 @@ export class World {
       for (let cz = minChunkZ; cz <= maxChunkZ; cz++) this.dirty.add(`${cx},${cz}`);
     }
     this.flushDirty();
+  }
+
+  exportEdits() {
+    return Array.from(this.edits, ([position, id]) => {
+      const [x, y, z] = position.split(",").map(Number);
+      return [x, y, z, id];
+    });
+  }
+
+  applySavedEdits(edits) {
+    if (!Array.isArray(edits)) return;
+    const valid = edits.filter((entry) =>
+      Array.isArray(entry)
+      && entry.length === 4
+      && entry.every((value) => Number.isInteger(value))
+      && entry[0] >= 0
+      && entry[0] < WORLD_SIZE
+      && entry[1] >= 0
+      && entry[1] < WORLD_HEIGHT
+      && entry[2] >= 0
+      && entry[2] < WORLD_SIZE
+      && entry[3] >= 0
+      && entry[3] < 256,
+    );
+    valid.forEach(([x, y, z, id]) => {
+      this.data[this.index(x, y, z)] = id;
+      this.edits.set(`${x},${y},${z}`, id);
+    });
   }
 
   flushDirty() {

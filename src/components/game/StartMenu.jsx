@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Check, MousePointer2, RefreshCw, Sparkles, Sword } from "lucide-react";
+import { BookOpen, Check, Download, MousePointer2, RefreshCw, Sparkles, Sword, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SKINS } from "./skins";
 import SkinPreview from "./SkinPreview";
@@ -79,6 +79,8 @@ export default function StartMenu({
   onSkin,
   onPlay,
   onNewWorld,
+  onExportWorld,
+  onImportWorld,
 }) {
   const controls = CONTROLS[mode] || CONTROLS.creative;
   const active = MODES.find((m) => m.id === mode) || MODES[0];
@@ -189,13 +191,29 @@ export default function StartMenu({
           </div>
 
           <div className="mt-6 flex items-center justify-between text-[11px]">
-            <button
-              type="button"
-              onClick={onNewWorld}
-              className="inline-flex items-center gap-1.5 text-white/40 transition-colors hover:text-white/70"
-            >
-              <RefreshCw className="h-3 w-3" /> {mode === "story" ? "Restart chapter" : "New world"}
-            </button>
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={onNewWorld}
+                className="inline-flex items-center gap-1.5 text-white/40 transition-colors hover:text-white/70"
+              >
+                <RefreshCw className="h-3 w-3" /> {mode === "story" ? "Restart chapter" : "New world"}
+              </button>
+              <button
+                type="button"
+                onClick={onExportWorld}
+                className="inline-flex items-center gap-1.5 text-white/40 transition-colors hover:text-white/70"
+              >
+                <Download className="h-3 w-3" /> Export save
+              </button>
+              <button
+                type="button"
+                onClick={onImportWorld}
+                className="inline-flex items-center gap-1.5 text-white/40 transition-colors hover:text-white/70"
+              >
+                <Upload className="h-3 w-3" /> Import save
+              </button>
+            </div>
             <Link to="/" className="text-white/40 transition-colors hover:text-white/70">
               Back to title
             </Link>

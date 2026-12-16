@@ -18,6 +18,8 @@ export default function GameOverlay({
   onMode,
   onSkin,
   onRespawn,
+  onExportWorld,
+  onImportWorld,
 }) {
   if (error) return <ErrorOverlay message={error} onRetry={onNewWorld} />;
   if (dead) return <DeathOverlay hud={hud} onRespawn={onRespawn} />;
@@ -33,6 +35,8 @@ export default function GameOverlay({
       onSkin={onSkin}
       onPlay={onPlay}
       onNewWorld={onNewWorld}
+      onExportWorld={onExportWorld}
+      onImportWorld={onImportWorld}
     />
   );
 }

@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
+    "test:story": "vite-node scripts/story-check.js",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy --config dist/server/wrangler.json"
   },

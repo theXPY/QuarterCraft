@@ -106,6 +106,9 @@ export class Engine {
     this.frameCount = 0;
     this.fpsTimer = 0;
     this.fps = 0;
+    this.worldSaveTimer = null;
+    this.positionSaveTimer = 0;
+    this.worldSave = opts.worldSave && typeof opts.worldSave === "object" ? opts.worldSave : null;
 
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
@@ -197,6 +200,10 @@ export class Engine {
 
     this.world = new World(this.seed);
     this.world.generate();
+    if (!this.storyMode && this.worldSave?.edits) {
+      this.world.applySavedEdits(this.worldSave.edits);
+      this.world.computeLight();
+    }
     if (this.storyMode) {
       this.storySite = installStoryWorld(this.world, this.storySave);
       this.world.computeLight();
@@ -251,11 +258,27 @@ export class Engine {
       y: spawnPoint.ground + 1.05,
       z: spawnPoint.z + 0.5,
     };
+    if (!this.storyMode && this.worldSave?.position) {
+      const { x, y, z } = this.worldSave.position;
+      if ([x, y, z].every((value) => Number.isFinite(value)) && y >= 1 && y < WORLD_HEIGHT) {
+        this.player.pos = { x, y, z };
+      }
+    }
+    if (!this.storyMode && Number.isFinite(this.worldSave?.timeOfDay)) {
+      this.timeOfDay = this.worldSave.timeOfDay;
+    }
     this.spawnPoint = { ...this.player.pos };
     this.updateLighting();
 
     if (this.mode === "survival") {
       this.survival = new Survival();
+      if (!this.storyMode && this.worldSave?.survival) {
+        const saved = this.worldSave.survival;
+        if (Number.isFinite(saved.health)) this.survival.health = Math.max(0, Math.min(this.survival.maxHealth, saved.health));
+        if (Number.isFinite(saved.hunger)) this.survival.hunger = Math.max(0, Math.min(this.survival.maxHunger, saved.hunger));
+        if (Number.isFinite(saved.breath)) this.survival.breath = Math.max(0, Math.min(this.survival.maxBreath, saved.breath));
+        if (Number.isInteger(saved.kills) && saved.kills >= 0) this.survival.kills = saved.kills;
+      }
       this.mobs = new MobManager(this.world, this.scene);
     }
     if (this.storyMode) {
@@ -620,6 +643,35 @@ export class Engine {
     if (resume) this.requestLock();
   }
 
+  exportWorldState() {
+    if (!this.world || !this.player) return null;
+    return {
+      version: 1,
+      seed: this.seed,
+      mode: this.mode,
+      position: { ...this.player.pos },
+      inventory: this.inventory?.snapshot() ?? [],
+      edits: this.world.exportEdits(),
+      timeOfDay: this.timeOfDay,
+      survival: this.survival
+        ? {
+            health: this.survival.health,
+            hunger: this.survival.hunger,
+            breath: this.survival.breath,
+            kills: this.survival.kills,
+          }
+        : null,
+    };
+  }
+
+  scheduleWorldSave() {
+    if (this.storyMode || !this.world) return;
+    clearTimeout(this.worldSaveTimer);
+    this.worldSaveTimer = setTimeout(() => {
+      if (!this.disposed) this.opts.onWorldSave?.(this.exportWorldState());
+    }, 450);
+  }
+
   canCraft(recipeId) {
     if (this.mode !== "survival" || !this.craftingStation || !this.inventory) return false;
     const recipes = this.storyMode ? [...CRAFTING_RECIPES, ...STORY_RECIPES] : CRAFTING_RECIPES;
@@ -642,6 +694,7 @@ export class Engine {
     if (!added) return false;
     this.updateHandItem();
     this.opts.onInventory?.();
+    this.scheduleWorldSave();
     if (this.storyMode && recipeId === "resonance-lantern" && this.storySave.stage === "craft-lantern") {
       this.updateStorySave({ stage: "activate-anchor" });
       this.opts.onStoryNotice?.("The lantern is tuned. Bring it to the Echo Cairn and press E.");
@@ -830,6 +883,7 @@ export class Engine {
     if (!def || def.unbreakable) return;
     this.particles?.burst(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5, hit.id, 9);
     this.world.set(hit.x, hit.y, hit.z, 0);
+    this.scheduleWorldSave();
     playBreak();
   }
 
@@ -886,6 +940,7 @@ export class Engine {
     this.particles?.burst(x + 0.5, y + 0.5, z + 0.5, id, 9);
     this.world.set(x, y, z, 0);
     playBreak();
+    this.scheduleWorldSave();
     const drop = dropFor(id);
     let inventoryChanged = false;
     if (drop && canHarvest && this.inventory) {
@@ -926,6 +981,7 @@ export class Engine {
     this.world.set(x, y, z, id);
     this.particles?.burst(x + 0.5, y + 0.5, z + 0.5, id, 4, 0.45);
     playPlace();
+    this.scheduleWorldSave();
     return true;
   }
 
@@ -1144,6 +1200,14 @@ export class Engine {
       });
     }
 
+    if (!this.storyMode && this.player) {
+      this.positionSaveTimer += dt;
+      if (this.positionSaveTimer >= 5) {
+        this.positionSaveTimer = 0;
+        this.scheduleWorldSave();
+      }
+    }
+
     if (this.storyMode) {
       this.storyStatusTimer += dt;
       if (this.storyStatusTimer >= 0.2) {
@@ -1162,8 +1226,12 @@ export class Engine {
   }
 
   dispose() {
+    if (!this.disposed && !this.storyMode && this.world && this.player) {
+      this.opts.onWorldSave?.(this.exportWorldState());
+    }
     this.disposed = true;
     clearTimeout(this.lockTimer);
+    clearTimeout(this.worldSaveTimer);
     if (this.raf) cancelAnimationFrame(this.raf);
     this.detachListeners();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();

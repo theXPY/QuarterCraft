@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Check, Download, MousePointer2, RefreshCw, Sparkles, Sword, Upload } from "lucide-react";
+import { BookOpen, Check, Download, MousePointer2, RefreshCw, Sparkles, Sword, Trash2, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SKINS } from "./skins";
 import SkinPreview from "./SkinPreview";
@@ -83,6 +83,11 @@ export default function StartMenu({
   onNewWorld,
   onExportWorld,
   onImportWorld,
+  worldName,
+  worldRecords,
+  onWorldName,
+  onLoadWorld,
+  onDeleteWorld,
 }) {
   const controls = CONTROLS[mode] || CONTROLS.creative;
   const active = MODES.find((m) => m.id === mode) || MODES[0];
@@ -94,6 +99,17 @@ export default function StartMenu({
           <p className="font-pixel text-[10px] tracking-[0.25em] text-[#a8cf7a]">WORLD READY</p>
           <h1 className="mt-2 font-pixel text-2xl tracking-tight text-[#f4f1e6]">QUARTERCRAFT</h1>
           <p className="mt-1 text-xs text-white/35">Seed {seed}</p>
+          {mode !== "story" && (
+            <label className="mt-4 block">
+              <span className="mb-1 block text-[9px] uppercase tracking-[0.18em] text-white/35">World name</span>
+              <input
+                value={worldName}
+                onChange={(event) => onWorldName(event.target.value)}
+                maxLength={32}
+                className="w-full rounded-lg border border-white/10 bg-black/25 px-3 py-2 text-sm text-white outline-none transition focus:border-[#a8cf7a]/60"
+              />
+            </label>
+          )}
 
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <div>
@@ -191,6 +207,39 @@ export default function StartMenu({
               </div>
             ))}
           </div>
+
+          {worldRecords?.length > 0 && mode !== "story" && (
+            <div className="mt-5">
+              <p className="mb-2 text-[9px] uppercase tracking-[0.18em] text-white/35">Saved worlds</p>
+              <div className="max-h-28 space-y-1 overflow-y-auto pr-1">
+                {worldRecords
+                  .filter((record) => record.mode === mode)
+                  .map((record) => (
+                    <div
+                      key={record.id}
+                      className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onLoadWorld(record)}
+                        className="min-w-0 flex-1 text-left text-xs text-white/65 hover:text-white"
+                      >
+                        <span className="block truncate">{record.name}</span>
+                        <span className="block font-pixel text-[7px] text-white/30">Seed {record.seed}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteWorld(record)}
+                        className="grid h-7 w-7 place-items-center rounded-md text-white/35 hover:bg-red-400/10 hover:text-red-300"
+                        aria-label={`Delete ${record.name}`}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           <div className="mt-6 flex items-center justify-between text-[11px]">
             <div className="flex flex-wrap items-center gap-4">

@@ -1,6 +1,6 @@
 import { BLOCKS, ITEMS } from "./blocks";
 
-export const SLOT_COUNT = 11;
+export const SLOT_COUNT = 27;
 
 export class Inventory {
   constructor() {
@@ -107,6 +107,32 @@ export class Inventory {
     if (!slot || count <= 0) return false;
     slot.count -= count;
     if (slot.count <= 0) this.slots[index] = null;
+    return true;
+  }
+
+  move(fromIndex, toIndex) {
+    if (
+      fromIndex < 0
+      || fromIndex >= SLOT_COUNT
+      || toIndex < 0
+      || toIndex >= SLOT_COUNT
+      || fromIndex === toIndex
+      || !this.slots[fromIndex]
+    ) return false;
+    const source = this.slots[fromIndex];
+    const target = this.slots[toIndex];
+    if (!target) {
+      this.slots[toIndex] = source;
+      this.slots[fromIndex] = null;
+      return true;
+    }
+    if (target.id === source.id && !ITEMS[target.id]?.maxDurability) {
+      target.count += source.count;
+      this.slots[fromIndex] = null;
+      return true;
+    }
+    this.slots[toIndex] = source;
+    this.slots[fromIndex] = target;
     return true;
   }
 

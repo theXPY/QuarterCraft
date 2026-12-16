@@ -19,8 +19,14 @@ import Hotbar from "./Hotbar";
 import SurvivalHud from "./SurvivalHud";
 import GameOverlay from "./GameOverlay";
 import CraftingPanel from "./CraftingPanel";
+import InventoryPanel from "./InventoryPanel";
 import StoryHud from "./StoryHud";
 import { StoryChoice, StoryDialogue } from "./StoryOverlays";
+import {
+  createWorldRecord,
+  readWorldRecords,
+  writeWorldRecords,
+} from "./worldManager";
 import {
   createStorySave,
   sanitizeStorySave,
@@ -136,7 +142,12 @@ export default function Game() {
   const [storyNotice, setStoryNotice] = useState("");
   const [storyDialogue, setStoryDialogue] = useState(null);
   const [storyChoiceOpen, setStoryChoiceOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
   const [inv, setInv] = useState(() => inventoryRef.current.snapshot());
+  const [worldRecords, setWorldRecords] = useState(() => readWorldRecords());
+  const [worldName, setWorldName] = useState(() =>
+    readStored(`qc:world-name:${mode}:${seed}`, "My world"),
+  );
 
   const skinRef = useRef(skin);
   skinRef.current = skin;
@@ -174,7 +185,7 @@ export default function Game() {
   const slots = useMemo(
     () =>
       mode === "survival" || mode === "story"
-        ? inv
+        ? inv.slice(0, 11)
         : HOTBAR.map((id) => ({ id, count: null })),
     [mode, inv],
   );
@@ -202,6 +213,7 @@ export default function Game() {
     setStoryNotice("");
     setStoryDialogue(null);
     setStoryChoiceOpen(false);
+    setInventoryOpen(false);
 
     const engine = new Engine(canvas, {
       seed,
@@ -229,6 +241,18 @@ export default function Game() {
       onWorldSave: (save) => {
         if (!save || mode === "story") return;
         store(getWorldSaveKey(mode, seed), JSON.stringify(save));
+        setWorldRecords((current) => {
+          const id = `${mode}:${seed}`;
+          const record = createWorldRecord({
+            id,
+            name: readStored(`qc:world-name:${mode}:${seed}`, "My world"),
+            mode,
+            seed,
+          });
+          const next = [record, ...current.filter((entry) => entry.id !== id)].slice(0, 100);
+          writeWorldRecords(next);
+          return next;
+        });
       },
       onCrafting: setCraftingStation,
       onStorySave: updateStorySave,
@@ -272,6 +296,25 @@ export default function Game() {
 
   useEffect(() => {
     const onKey = (event) => {
+      if (event.code === "KeyI" && ready && !storyDialogue && !storyChoiceOpen && !craftingStation) {
+        event.preventDefault();
+        setInventoryOpen((open) => {
+          const next = !open;
+          engineRef.current?.setActive(!next);
+          if (next) {
+            if (document.pointerLockElement) document.exitPointerLock?.();
+          } else {
+            engineRef.current?.requestLock();
+          }
+          return next;
+        });
+        return;
+      }
+      if (event.code === "Escape" && inventoryOpen) {
+        setInventoryOpen(false);
+        engineRef.current?.requestLock();
+        return;
+      }
       if (event.code === "Escape" && storyDialogue) {
         engineRef.current?.dismissStoryDialogue(false, false);
         return;
@@ -301,7 +344,7 @@ export default function Game() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("wheel", onWheel);
     };
-  }, [slots.length, craftingStation, storyChoiceOpen, storyDialogue]);
+  }, [slots.length, craftingStation, storyChoiceOpen, storyDialogue, inventoryOpen, ready]);
 
   const handlePlay = useCallback(() => {
     engineRef.current?.requestLock();
@@ -317,9 +360,18 @@ export default function Game() {
       return;
     }
     const next = randomSeed();
+    const nextName = `World ${worldRecords.filter((record) => record.mode === mode).length + 1}`;
+    store(`qc:world-name:${mode}:${next}`, nextName);
+    setWorldName(nextName);
     store(`qc:seed:${mode}`, String(next));
+    setWorldRecords((current) => {
+      const record = createWorldRecord({ id: `${mode}:${next}`, name: nextName, mode, seed: next });
+      const nextRecords = [record, ...current.filter((entry) => entry.id !== record.id)].slice(0, 100);
+      writeWorldRecords(nextRecords);
+      return nextRecords;
+    });
     setSeed(next);
-  }, [mode]);
+  }, [mode, worldRecords]);
 
   const handleMode = useCallback((next) => {
     if (next === mode) return;
@@ -329,10 +381,12 @@ export default function Game() {
     setStoryNotice("");
     if (next === "story") {
       setSeed(storySaveRef.current.seed);
+      setWorldName("The Hollow Current");
     } else {
       const stored = Number.parseInt(readStored(`qc:seed:${next}`, ""), 10);
       const nextSeed = Number.isInteger(stored) ? stored : randomSeed();
       if (!Number.isInteger(stored)) store(`qc:seed:${next}`, String(nextSeed));
+      setWorldName(readStored(`qc:world-name:${next}:${nextSeed}`, "My world"));
       setSeed(nextSeed);
     }
     setMode(next);
@@ -340,6 +394,43 @@ export default function Game() {
 
   const handleRespawn = useCallback(() => {
     engineRef.current?.respawn();
+    engineRef.current?.requestLock();
+  }, []);
+
+  const handleWorldName = useCallback((name) => {
+    const nextName = name.slice(0, 32);
+    setWorldName(nextName);
+    if (mode !== "story") store(`qc:world-name:${mode}:${seed}`, nextName);
+  }, [mode, seed]);
+
+  const handleLoadWorld = useCallback((record) => {
+    if (record.mode !== mode) setMode(record.mode);
+    store(`qc:seed:${record.mode}`, String(record.seed));
+    setWorldName(record.name);
+    store(`qc:world-name:${record.mode}:${record.seed}`, record.name);
+    setSeed(record.seed);
+    setWorldRevision((revision) => revision + 1);
+  }, [mode]);
+
+  const handleDeleteWorld = useCallback((record) => {
+    const next = worldRecords.filter((entry) => entry.id !== record.id);
+    setWorldRecords(next);
+    writeWorldRecords(next);
+    if (record.mode === "story") return;
+    window.localStorage.removeItem(getWorldSaveKey(record.mode, record.seed));
+    window.localStorage.removeItem(`qc:world-name:${record.mode}:${record.seed}`);
+  }, [worldRecords]);
+
+  const handleMoveInventory = useCallback((fromIndex, toIndex) => {
+    if (!inventoryRef.current?.move(fromIndex, toIndex)) return;
+    const snapshot = inventoryRef.current.snapshot();
+    setInv(snapshot);
+    if (mode === "story") updateStorySave({ inventory: snapshot });
+    else engineRef.current?.scheduleWorldSave();
+  }, [mode, updateStorySave]);
+
+  const handleCloseInventory = useCallback(() => {
+    setInventoryOpen(false);
     engineRef.current?.requestLock();
   }, []);
 
@@ -470,6 +561,19 @@ export default function Game() {
           onRespawn={handleRespawn}
           onExportWorld={handleExportWorld}
           onImportWorld={() => worldImportRef.current?.click()}
+          worldName={worldName}
+          worldRecords={worldRecords}
+          onWorldName={handleWorldName}
+          onLoadWorld={handleLoadWorld}
+          onDeleteWorld={handleDeleteWorld}
+        />
+      )}
+      {inventoryOpen && (
+        <InventoryPanel
+          inventory={inv}
+          icons={icons}
+          onMove={handleMoveInventory}
+          onClose={handleCloseInventory}
         />
       )}
       {craftingStation && (

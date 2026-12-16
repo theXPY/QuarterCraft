@@ -20,6 +20,11 @@ export default function GameOverlay({
   onRespawn,
   onExportWorld,
   onImportWorld,
+  worldName,
+  worldRecords,
+  onWorldName,
+  onLoadWorld,
+  onDeleteWorld,
 }) {
   if (error) return <ErrorOverlay message={error} onRetry={onNewWorld} />;
   if (dead) return <DeathOverlay hud={hud} onRespawn={onRespawn} />;
@@ -37,6 +42,11 @@ export default function GameOverlay({
       onNewWorld={onNewWorld}
       onExportWorld={onExportWorld}
       onImportWorld={onImportWorld}
+      worldName={worldName}
+      worldRecords={worldRecords}
+      onWorldName={onWorldName}
+      onLoadWorld={onLoadWorld}
+      onDeleteWorld={onDeleteWorld}
     />
   );
 }

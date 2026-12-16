@@ -7,6 +7,8 @@ import {
   WILD_BEACON,
 } from "../src/components/game/blocks";
 import { World } from "../src/components/game/world";
+import { Inventory } from "../src/components/game/inventory";
+import { sanitizeWorldRecords } from "../src/components/game/worldManager";
 import {
   applyStoryOutcome,
   createStorySave,
@@ -68,5 +70,20 @@ for (let x = 2; x < 126; x++) {
 assert.ok(coalCount > 0, "generated world should contain coal ore");
 assert.ok(ironCount > 0, "generated world should contain iron ore");
 assert.ok(caveCount > 100, "generated world should contain underground caves");
+
+const inventory = new Inventory();
+assert.ok(inventory.add(1, 4));
+assert.ok(inventory.add(1, 3));
+assert.equal(inventory.count(1), 7);
+assert.ok(inventory.move(0, 1));
+assert.equal(inventory.at(0)?.count, undefined);
+assert.equal(inventory.at(1)?.count, 7);
+
+const records = sanitizeWorldRecords([
+  { id: "survival:123", name: "Test world", mode: "survival", seed: 123, updatedAt: 42 },
+  { id: "bad", name: "Bad", mode: "cms", seed: "123" },
+]);
+assert.equal(records.length, 1);
+assert.equal(records[0].name, "Test world");
 
 console.log("Story save/world assertions passed");

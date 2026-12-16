@@ -39,6 +39,8 @@ jobs:
       - name: Add SPA fallback
         run: |
           cp dist/client/index.html dist/client/404.html
+          mkdir -p dist/client/play
+          cp dist/client/index.html dist/client/play/index.html
           touch dist/client/.nojekyll
 
       - name: Upload Pages artifact

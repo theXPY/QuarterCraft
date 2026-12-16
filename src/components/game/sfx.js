@@ -1,4 +1,9 @@
 let ctx = null;
+let enabled = true;
+
+export function setSfxEnabled(value) {
+  enabled = value !== false;
+}
 
 function getContext() {
   if (typeof window === "undefined") return null;
@@ -12,6 +17,7 @@ function getContext() {
 }
 
 function noiseBurst({ duration = 0.09, freq = 900, gain = 0.16, type = "lowpass" }) {
+  if (!enabled) return;
   const audio = getContext();
   if (!audio) return;
   const frames = Math.floor(audio.sampleRate * duration);

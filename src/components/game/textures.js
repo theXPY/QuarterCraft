@@ -6,10 +6,12 @@ import {
   ECHO_SHARD,
   IRON_PICKAXE,
   ITEMS,
+  RAW_MUTTON,
   RAW_IRON,
   RESONANCE_LANTERN,
   STICK,
   STONE_PICKAXE,
+  WOOL,
   WOODEN_PICKAXE,
 } from "./blocks";
 
@@ -319,6 +321,24 @@ function paintIronOre(ctx, ox, oy, rand) {
 
 function paintItemIcon(ctx, id) {
   ctx.clearRect(0, 0, TILE, TILE);
+  if (id === WOOL) {
+    ctx.fillStyle = "#e8e5d7";
+    ctx.fillRect(4, 4, 8, 8);
+    ctx.fillRect(3, 6, 10, 5);
+    ctx.fillStyle = "#bdb9aa";
+    ctx.fillRect(5, 5, 2, 2);
+    ctx.fillRect(9, 9, 2, 2);
+    return;
+  }
+  if (id === RAW_MUTTON) {
+    ctx.fillStyle = "#b85f55";
+    ctx.fillRect(4, 5, 8, 7);
+    ctx.fillRect(3, 7, 10, 4);
+    ctx.fillStyle = "#d98a78";
+    ctx.fillRect(5, 6, 3, 2);
+    ctx.fillRect(8, 9, 3, 2);
+    return;
+  }
   if (id === COAL) {
     ctx.fillStyle = "#25282a";
     ctx.fillRect(4, 5, 8, 7);

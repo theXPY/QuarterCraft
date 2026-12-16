@@ -25,6 +25,8 @@ export default function GameOverlay({
   onWorldName,
   onLoadWorld,
   onDeleteWorld,
+  sfxEnabled,
+  onSfxEnabled,
 }) {
   if (error) return <ErrorOverlay message={error} onRetry={onNewWorld} />;
   if (dead) return <DeathOverlay hud={hud} onRespawn={onRespawn} />;
@@ -47,6 +49,8 @@ export default function GameOverlay({
       onWorldName={onWorldName}
       onLoadWorld={onLoadWorld}
       onDeleteWorld={onDeleteWorld}
+      sfxEnabled={sfxEnabled}
+      onSfxEnabled={onSfxEnabled}
     />
   );
 }

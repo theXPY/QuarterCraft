@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Check, Download, MousePointer2, RefreshCw, Sparkles, Sword, Trash2, Upload } from "lucide-react";
+import { BookOpen, Check, Download, MousePointer2, RefreshCw, Sparkles, Sword, Trash2, Upload, Volume2, VolumeX } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SKINS } from "./skins";
 import SkinPreview from "./SkinPreview";
@@ -88,6 +88,8 @@ export default function StartMenu({
   onWorldName,
   onLoadWorld,
   onDeleteWorld,
+  sfxEnabled,
+  onSfxEnabled,
 }) {
   const controls = CONTROLS[mode] || CONTROLS.creative;
   const active = MODES.find((m) => m.id === mode) || MODES[0];
@@ -243,6 +245,14 @@ export default function StartMenu({
 
           <div className="mt-6 flex items-center justify-between text-[11px]">
             <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => onSfxEnabled(!sfxEnabled)}
+                className="inline-flex items-center gap-1.5 text-white/40 transition-colors hover:text-white/70"
+              >
+                {sfxEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+                Sound {sfxEnabled ? "on" : "off"}
+              </button>
               <button
                 type="button"
                 onClick={onNewWorld}

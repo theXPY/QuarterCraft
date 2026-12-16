@@ -34,9 +34,9 @@ export class Survival {
     this.health = Math.min(this.maxHealth, this.health + amount);
   }
 
-  eat() {
+  eat(amount = 6) {
     if (this.dead || this.hunger >= this.maxHunger - 0.5) return false;
-    this.hunger = Math.min(this.maxHunger, this.hunger + 6);
+    this.hunger = Math.min(this.maxHunger, this.hunger + amount);
     return true;
   }
 

@@ -72,7 +72,7 @@ export const BLOCKS = {
   },
 };
 
-export const HOTBAR = [1, 4, 3, 5, 8, 6, 7, 10, 11, 12, 15, 19, 20];
+export const HOTBAR = [1, 4, 3, 5, 8, 6, 7, 10, 11, 12, 15];
 
 // Items that are not blocks (kept outside the block id range).
 export const APPLE = 100;
@@ -84,6 +84,8 @@ export const RESONANCE_LANTERN = 105;
 export const COAL = 106;
 export const RAW_IRON = 107;
 export const IRON_PICKAXE = 108;
+export const WOOL = 109;
+export const RAW_MUTTON = 110;
 export const CRAFTING_TABLE = 15;
 
 export const ITEMS = {
@@ -96,6 +98,8 @@ export const ITEMS = {
   [COAL]: { name: "Coal" },
   [RAW_IRON]: { name: "Raw Iron" },
   [IRON_PICKAXE]: { name: "Iron Pickaxe", maxDurability: 250, miningMultiplier: 0.22 },
+  [WOOL]: { name: "Wool" },
+  [RAW_MUTTON]: { name: "Raw Mutton", food: 4 },
 };
 
 export const PICKAXE_MINEABLE = new Set([3, 4, 11, COAL_ORE, IRON_ORE]);

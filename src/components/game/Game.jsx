@@ -27,6 +27,7 @@ import {
   readWorldRecords,
   writeWorldRecords,
 } from "./worldManager";
+import { setSfxEnabled as setGlobalSfxEnabled } from "./sfx";
 import {
   createStorySave,
   sanitizeStorySave,
@@ -148,6 +149,9 @@ export default function Game() {
   const [worldName, setWorldName] = useState(() =>
     readStored(`qc:world-name:${mode}:${seed}`, "My world"),
   );
+  const [sfxEnabled, setSfxEnabled] = useState(() =>
+    readStored("qc:sfx-enabled", "true") !== "false",
+  );
 
   const skinRef = useRef(skin);
   skinRef.current = skin;
@@ -221,6 +225,7 @@ export default function Game() {
       storyMode: mode === "story",
       storySave: storySaveRef.current,
       worldSave,
+      sfxEnabled,
       skin: skinRef.current,
       inventory: inventoryRef.current,
       onProgress: setProgress,
@@ -289,6 +294,11 @@ export default function Game() {
   useEffect(() => {
     store("qc:mode", mode);
   }, [mode]);
+
+  useEffect(() => {
+    store("qc:sfx-enabled", String(sfxEnabled));
+    setGlobalSfxEnabled(sfxEnabled);
+  }, [sfxEnabled]);
 
   useEffect(() => {
     engineRef.current?.setSlot(selected);
@@ -566,6 +576,8 @@ export default function Game() {
           onWorldName={handleWorldName}
           onLoadWorld={handleLoadWorld}
           onDeleteWorld={handleDeleteWorld}
+          sfxEnabled={sfxEnabled}
+          onSfxEnabled={setSfxEnabled}
         />
       )}
       {inventoryOpen && (

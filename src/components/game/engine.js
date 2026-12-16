@@ -12,9 +12,11 @@ import {
   ITEMS,
   PICKAXE_MINEABLE,
   RESONANCE_LANTERN,
+  RAW_MUTTON,
+  WOOL,
   dropFor,
 } from "./blocks";
-import { playBreak, playPlace, playHit } from "./sfx";
+import { playBreak, playPlace, playHit, setSfxEnabled } from "./sfx";
 import { Survival } from "./survival";
 import { MobManager } from "./mobs";
 import { Hand } from "./hand";
@@ -109,6 +111,7 @@ export class Engine {
     this.worldSaveTimer = null;
     this.positionSaveTimer = 0;
     this.worldSave = opts.worldSave && typeof opts.worldSave === "object" ? opts.worldSave : null;
+    setSfxEnabled(opts.sfxEnabled !== false);
 
     this.onKeyDown = this.onKeyDown.bind(this);
     this.onKeyUp = this.onKeyUp.bind(this);
@@ -896,7 +899,13 @@ export class Engine {
       const position = this.camera.position.clone().addScaledVector(direction, 2);
       this.particles?.burst(position.x, position.y, position.z, "mob", 7, 0.8);
     }
-    if (result === "kill" && this.survival) this.survival.kills += 1;
+    if (result === "kill-zombie" && this.survival) this.survival.kills += 1;
+    if (result === "kill-sheep" && this.inventory) {
+      this.inventory.add(WOOL, 1);
+      this.inventory.add(RAW_MUTTON, Math.random() < 0.65 ? 1 : 0);
+      this.opts.onInventory?.();
+      this.opts.onStoryNotice?.("The sheep left Wool and Raw Mutton.");
+    }
   }
 
   mineTick(dt) {
@@ -988,8 +997,9 @@ export class Engine {
   useSelected() {
     const slot = this.inventory?.at(this.slot);
     if (!slot) return;
-    if (slot.id === APPLE) {
-      if (this.survival?.eat()) {
+    const food = ITEMS[slot.id]?.food;
+    if (food) {
+      if (this.survival?.eat(food)) {
         this.inventory.takeAt(this.slot, 1);
         this.opts.onInventory?.();
         this.updateHandItem();

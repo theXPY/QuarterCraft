@@ -220,7 +220,7 @@ export class MobManager {
     target.flash = 0.22;
     if (target.hp <= 0) {
       this.remove(target);
-      return "kill";
+      return target.kind === "sheep" ? "kill-sheep" : "kill-zombie";
     }
     return "hit";
   }

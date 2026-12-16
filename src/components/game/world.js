@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { fbm2, hash2 } from "./noise";
-import { BLOCKS } from "./blocks";
+import { BLOCKS, COAL_ORE, IRON_ORE } from "./blocks";
 import { ATLAS_COLS, ATLAS_ROWS } from "./textures";
 
 export const CHUNK_SIZE = 16;
@@ -319,7 +319,34 @@ export class World {
         }
       }
     }
+    this.plantCavesAndOres();
     this.plantTrees();
+  }
+
+  plantCavesAndOres() {
+    for (let x = 2; x < WORLD_SIZE - 2; x++) {
+      for (let z = 2; z < WORLD_SIZE - 2; z++) {
+        const surface = this.surfaceHeight(x, z);
+        for (let y = 5; y < Math.min(surface - 3, WORLD_HEIGHT - 2); y++) {
+          const id = this.get(x, y, z);
+          if (id === 0 || id === 14) continue;
+
+          const cave = fbm2(x / 42, z / 42, this.seed + 1301, 3);
+          const tunnel = fbm2(x / 17 + y / 24, z / 17 - y / 31, this.seed + 1401, 2);
+          const depthFactor = 1 - y / WORLD_HEIGHT;
+          if (id === 3 && cave > 0.68 - depthFactor * 0.08 && tunnel > 0.58) {
+            this.data[this.index(x, y, z)] = 0;
+            continue;
+          }
+
+          if (id === 3) {
+            const oreNoise = hash2(x, z, this.seed + y * 997);
+            if (y < 24 && oreNoise > 0.984) this.data[this.index(x, y, z)] = IRON_ORE;
+            else if (y < 38 && oreNoise > 0.974) this.data[this.index(x, y, z)] = COAL_ORE;
+          }
+        }
+      }
+    }
     this.computeLight();
   }
 

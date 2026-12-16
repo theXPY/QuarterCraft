@@ -1,6 +1,8 @@
 import {
   CRAFTING_TABLE,
   ECHO_SHARD,
+  IRON_PICKAXE,
+  RAW_IRON,
   RESONANCE_LANTERN,
   STICK,
   STONE_PICKAXE,
@@ -48,6 +50,16 @@ export const CRAFTING_RECIPES = [
       { id: STICK, count: 2 },
     ],
     output: { id: STONE_PICKAXE, count: 1 },
+  },
+  {
+    id: "iron-pickaxe",
+    name: "Iron Pickaxe",
+    station: "table",
+    ingredients: [
+      { id: RAW_IRON, count: 3 },
+      { id: STICK, count: 2 },
+    ],
+    output: { id: IRON_PICKAXE, count: 1 },
   },
 ];
 

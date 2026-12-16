@@ -1,9 +1,10 @@
 import * as THREE from "three";
 import { WORLD_SIZE, WATER_ID } from "./world";
 
-const MAX_MOBS = 6;
+const MAX_MOBS = 8;
 const SPAWN_INTERVAL = 3.2;
 const ZOMBIE = { hp: 12, speed: 1.8, damage: 3, reach: 1.6, aggro: 26 };
+const SHEEP = { hp: 8, speed: 2.2, wander: 0.7 };
 
 export class MobManager {
   constructor(world, scene) {
@@ -31,7 +32,7 @@ export class MobManager {
     return null;
   }
 
-  createMob(x, y, z) {
+  createMob(x, y, z, kind = "zombie") {
     const group = new THREE.Group();
     const part = (w, h, d, mat, px, py, pz) => {
       const mesh = new THREE.Mesh(this.box, mat);
@@ -41,14 +42,29 @@ export class MobManager {
       return mesh;
     };
 
-    part(0.5, 0.5, 0.5, this.materials.skin, 0, 1.5, 0);
-    part(0.52, 0.72, 0.28, this.materials.shirt, 0, 0.92, 0);
-    const armL = part(0.16, 0.66, 0.16, this.materials.skin, -0.34, 0.98, 0);
-    const armR = part(0.16, 0.66, 0.16, this.materials.skin, 0.34, 0.98, 0);
-    const legL = part(0.2, 0.72, 0.2, this.materials.pants, -0.13, 0.36, 0);
-    const legR = part(0.2, 0.72, 0.2, this.materials.pants, 0.13, 0.36, 0);
-    armL.rotation.x = -1.4;
-    armR.rotation.x = -1.4;
+    let armL = null;
+    let armR = null;
+    let legL = null;
+    let legR = null;
+    if (kind === "sheep") {
+      const wool = new THREE.MeshBasicMaterial({ color: 0xe8e5d7 });
+      const face = new THREE.MeshBasicMaterial({ color: 0x7b6856 });
+      part(0.78, 0.48, 0.48, wool, 0, 0.82, 0);
+      part(0.42, 0.38, 0.38, face, 0, 0.82, 0.38);
+      legL = part(0.16, 0.46, 0.16, face, -0.28, 0.36, 0.24);
+      legR = part(0.16, 0.46, 0.16, face, 0.28, 0.36, 0.24);
+      this.materials.wool = wool;
+      this.materials.face = face;
+    } else {
+      part(0.5, 0.5, 0.5, this.materials.skin, 0, 1.5, 0);
+      part(0.52, 0.72, 0.28, this.materials.shirt, 0, 0.92, 0);
+      armL = part(0.16, 0.66, 0.16, this.materials.skin, -0.34, 0.98, 0);
+      armR = part(0.16, 0.66, 0.16, this.materials.skin, 0.34, 0.98, 0);
+      legL = part(0.2, 0.72, 0.2, this.materials.pants, -0.13, 0.36, 0);
+      legR = part(0.2, 0.72, 0.2, this.materials.pants, 0.13, 0.36, 0);
+      armL.rotation.x = -1.4;
+      armR.rotation.x = -1.4;
+    }
 
     group.position.set(x, y, z);
     this.scene.add(group);
@@ -57,7 +73,8 @@ export class MobManager {
       group,
       legL,
       legR,
-      hp: ZOMBIE.hp,
+      kind,
+      hp: kind === "sheep" ? SHEEP.hp : ZOMBIE.hp,
       cooldown: 0,
       flash: 0,
       phase: Math.random() * 6,
@@ -66,7 +83,7 @@ export class MobManager {
     return mob;
   }
 
-  spawnNear(player) {
+  spawnNear(player, kind = "zombie") {
     for (let attempt = 0; attempt < 12; attempt++) {
       const angle = Math.random() * Math.PI * 2;
       const dist = 15 + Math.random() * 12;
@@ -75,7 +92,7 @@ export class MobManager {
       const y = this.groundY(x, z, player.pos.y + 1);
       if (y === null) continue;
       if (Math.hypot(x - player.pos.x, z - player.pos.z) < 11) continue;
-      this.createMob(x, y, z);
+      this.createMob(x, y, z, kind);
       return true;
     }
     return false;
@@ -99,6 +116,14 @@ export class MobManager {
         this.spawnNear(player);
       }
     }
+    const sheepCount = this.mobs.filter((mob) => mob.kind === "sheep").length;
+    if (ctx.nightness < 0.25 && sheepCount < 3 && this.mobs.length < MAX_MOBS) {
+      this.timer -= dt;
+      if (this.timer <= 0) {
+        this.timer = 4.5;
+        this.spawnNear(player, "sheep");
+      }
+    }
 
     this.mobs.slice().forEach((mob) => {
       const pos = mob.group.position;
@@ -108,6 +133,34 @@ export class MobManager {
 
       if (ctx.nightness < 0.15 && dist > 18) {
         this.remove(mob);
+        return;
+      }
+
+      if (mob.kind === "sheep") {
+        if (ctx.nightness > 0.45) {
+          this.remove(mob);
+          return;
+        }
+        mob.phase += dt;
+        let dxDir = Math.cos(mob.phase * SHEEP.wander);
+        let dzDir = Math.sin(mob.phase * SHEEP.wander * 0.7);
+        if (dist < 8) {
+          dxDir = -(dx / Math.max(dist, 0.001));
+          dzDir = -(dz / Math.max(dist, 0.001));
+        }
+        const step = SHEEP.speed * dt * (dist < 8 ? 1 : 0.22);
+        const nx = pos.x + dxDir * step;
+        const nz = pos.z + dzDir * step;
+        const gy = this.groundY(nx, nz, pos.y);
+        if (gy !== null && Math.abs(gy - pos.y) < 1.4) {
+          pos.x = nx;
+          pos.z = nz;
+          pos.y += (gy - pos.y) * Math.min(1, dt * 8);
+        }
+        mob.group.rotation.y = Math.atan2(dxDir, dzDir);
+        if (mob.legL) mob.legL.rotation.x = Math.sin(mob.phase * 5) * 0.35;
+        if (mob.legR) mob.legR.rotation.x = -Math.sin(mob.phase * 5) * 0.35;
+        mob.cooldown = Math.max(0, mob.cooldown - dt);
         return;
       }
 

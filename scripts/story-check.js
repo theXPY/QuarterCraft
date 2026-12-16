@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
-import { ECHO_CRYSTAL, ROOTED_BEACON, WILD_BEACON } from "../src/components/game/blocks";
+import {
+  COAL_ORE,
+  ECHO_CRYSTAL,
+  IRON_ORE,
+  ROOTED_BEACON,
+  WILD_BEACON,
+} from "../src/components/game/blocks";
+import { World } from "../src/components/game/world";
 import {
   applyStoryOutcome,
   createStorySave,
@@ -42,5 +49,24 @@ assert.notDeepEqual([...anchor.edits], [...release.edits]);
 const restored = sanitizeStorySave({ stage: "meet", choice: "release" });
 assert.equal(restored.stage, "complete");
 assert.equal(restored.choice, "release");
+
+const generated = new World(407231);
+generated.generate();
+let coalCount = 0;
+let ironCount = 0;
+let caveCount = 0;
+for (let x = 2; x < 126; x++) {
+  for (let z = 2; z < 126; z++) {
+    for (let y = 5; y < 45; y++) {
+      const id = generated.get(x, y, z);
+      if (id === COAL_ORE) coalCount++;
+      if (id === IRON_ORE) ironCount++;
+      if (id === 0 && y > 5 && y < 35) caveCount++;
+    }
+  }
+}
+assert.ok(coalCount > 0, "generated world should contain coal ore");
+assert.ok(ironCount > 0, "generated world should contain iron ore");
+assert.ok(caveCount > 100, "generated world should contain underground caves");
 
 console.log("Story save/world assertions passed");

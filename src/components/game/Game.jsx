@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Engine } from "./engine";
 import {
   APPLE,
+  COAL,
   ECHO_SHARD,
   HOTBAR,
+  IRON_PICKAXE,
+  RAW_IRON,
   RESONANCE_LANTERN,
   STICK,
   STONE_PICKAXE,
@@ -160,8 +163,11 @@ export default function Game() {
         STICK,
         WOODEN_PICKAXE,
         STONE_PICKAXE,
+        IRON_PICKAXE,
         ECHO_SHARD,
         RESONANCE_LANTERN,
+        COAL,
+        RAW_IRON,
       ]),
     [],
   );

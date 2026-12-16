@@ -6,6 +6,8 @@ play https://thexpy.github.io/QuarterCraft/
 
 Survival includes a small crafting progression: press `C` to open pocket crafting, turn logs into planks and sticks, and make a crafting table. Place and right-click the table to craft durable wooden and stone pickaxes. The hotbar uses `1`–`0` and `V`.
 
+Survival worlds now include underground caves, coal and iron ore, passive sheep, night zombies, health/hunger/breath/fall systems, and JSON save export/import. Iron ore can be carried as a crafting material for stronger pickaxes. Block and inventory changes, position, and survival stats are saved locally.
+
 Story Mode is an optional, locally saved survival chapter. Meet Tavi, explore the camp, gather an Echo Shard and starter wood, then craft a lantern at the workbench to investigate the cairn. Your final choice changes the spring and beacon in the world; the chapter progress and ending are saved in this browser.
 
 ## Run locally

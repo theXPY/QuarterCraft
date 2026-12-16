@@ -14,6 +14,8 @@ const MODES = [
       "Mine blocks to collect their available drops",
       "Craft planks, sticks and a crafting table",
       "Make wooden and stone pickaxes for faster stone mining",
+      "Find coal and iron ore in caves and underground stone",
+      "Craft stronger iron tools and encounter sheep or night zombies",
       "Health, hunger, drowning and fall damage",
       "Zombies hunt you once the sun goes down",
     ],
@@ -24,7 +26,7 @@ const MODES = [
     icon: Sparkles,
     tagline: "Unlimited blocks, instant mining, free flight.",
     bullets: [
-      "Eleven block types, endless stacks",
+      "Block palette includes ores, glass, snow, gravel and story materials",
       "Break regular blocks instantly; bedrock is unbreakable",
       "Double tap space to fly",
     ],

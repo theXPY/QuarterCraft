@@ -2,8 +2,11 @@ import * as THREE from "three";
 import {
   APPLE,
   BLOCKS,
+  COAL,
   ECHO_SHARD,
+  IRON_PICKAXE,
   ITEMS,
+  RAW_IRON,
   RESONANCE_LANTERN,
   STICK,
   STONE_PICKAXE,
@@ -296,8 +299,44 @@ function paintWildBeacon(ctx, ox, oy) {
   ctx.fillRect(ox + 11, oy + 12, 3, 2);
 }
 
+function paintCoalOre(ctx, ox, oy, rand) {
+  paintStone(ctx, ox, oy, rand);
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = rand() > 0.5 ? "#25282a" : "#3c4144";
+    const s = 2 + Math.floor(rand() * 3);
+    ctx.fillRect(ox + Math.floor(rand() * (TILE - s)), oy + Math.floor(rand() * (TILE - s)), s, s);
+  }
+}
+
+function paintIronOre(ctx, ox, oy, rand) {
+  paintStone(ctx, ox, oy, rand);
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = rand() > 0.5 ? "#b88964" : "#d1a172";
+    const s = 2 + Math.floor(rand() * 3);
+    ctx.fillRect(ox + Math.floor(rand() * (TILE - s)), oy + Math.floor(rand() * (TILE - s)), s, s);
+  }
+}
+
 function paintItemIcon(ctx, id) {
   ctx.clearRect(0, 0, TILE, TILE);
+  if (id === COAL) {
+    ctx.fillStyle = "#25282a";
+    ctx.fillRect(4, 5, 8, 7);
+    ctx.fillRect(3, 7, 10, 5);
+    ctx.fillStyle = "#52585b";
+    ctx.fillRect(5, 6, 3, 2);
+    return;
+  }
+  if (id === RAW_IRON) {
+    ctx.fillStyle = "#a97d5c";
+    ctx.fillRect(4, 4, 8, 8);
+    ctx.fillRect(3, 7, 10, 5);
+    ctx.fillStyle = "#d9b38f";
+    ctx.fillRect(5, 5, 3, 3);
+    ctx.fillStyle = "#70503c";
+    ctx.fillRect(9, 9, 3, 3);
+    return;
+  }
   if (id === STICK) {
     ctx.fillStyle = "#573a22";
     ctx.fillRect(4, 11, 3, 3);
@@ -339,7 +378,12 @@ function paintItemIcon(ctx, id) {
     return;
   }
 
-  const headColor = id === STONE_PICKAXE ? "#8d8d8d" : "#b08048";
+  const headColor =
+    id === STONE_PICKAXE
+      ? "#8d8d8d"
+      : id === IRON_PICKAXE
+        ? "#d7dbe0"
+        : "#b08048";
   ctx.fillStyle = "#573a22";
   ctx.fillRect(7, 7, 2, 2);
   ctx.fillRect(6, 9, 2, 2);
@@ -382,6 +426,8 @@ export function getAtlasCanvas() {
     (ox, oy) => paintEchoCrystal(ctx, ox, oy),
     (ox, oy) => paintRootedBeacon(ctx, ox, oy),
     (ox, oy) => paintWildBeacon(ctx, ox, oy),
+    (ox, oy) => paintCoalOre(ctx, ox, oy, rand),
+    (ox, oy) => paintIronOre(ctx, ox, oy, rand),
   ];
 
   painters.forEach((paint, i) => {

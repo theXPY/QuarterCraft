@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Engine } from "./engine";
 import {
   APPLE,
+  ECHO_SHARD,
   HOTBAR,
+  RESONANCE_LANTERN,
   STICK,
   STONE_PICKAXE,
   WOODEN_PICKAXE,
@@ -14,6 +16,14 @@ import Hotbar from "./Hotbar";
 import SurvivalHud from "./SurvivalHud";
 import GameOverlay from "./GameOverlay";
 import CraftingPanel from "./CraftingPanel";
+import StoryHud from "./StoryHud";
+import { StoryChoice, StoryDialogue } from "./StoryOverlays";
+import {
+  createStorySave,
+  sanitizeStorySave,
+  STORY_SAVE_KEY,
+  STORY_WORLD_SEED,
+} from "./story";
 
 const HOTKEY_MAP = {
   Digit1: 0,
@@ -29,7 +39,7 @@ const HOTKEY_MAP = {
   KeyV: 10,
 };
 
-const MODES = ["survival", "creative"];
+const MODES = ["survival", "creative", "story"];
 
 function readStored(key, fallback) {
   if (typeof window === "undefined") return fallback;
@@ -52,25 +62,42 @@ function randomSeed() {
   return Math.floor(Math.random() * 900000) + 1000;
 }
 
+function readStorySave() {
+  const stored = readStored(STORY_SAVE_KEY, "");
+  if (!stored) return createStorySave();
+  try {
+    return sanitizeStorySave(JSON.parse(stored));
+  } catch {
+    return createStorySave();
+  }
+}
+
 const HINTS = {
   survival:
     "Hold left click to mine · Right click to place or eat · C to craft · 1 – 0 + V to choose a slot",
   creative:
     "Move the mouse to look · Left click mine · Right click place · Scroll to pick a block",
+  story:
+    "E to talk or interact · Left click mine · Right click use · C to craft · 1 – 0 + V to choose a slot",
 };
 
 export default function Game() {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const inventoryRef = useRef(null);
+  const noticeTimerRef = useRef(null);
   if (!inventoryRef.current) inventoryRef.current = new Inventory();
 
+  const [storySave, setStorySave] = useState(readStorySave);
+  const storySaveRef = useRef(storySave);
+  storySaveRef.current = storySave;
   const [mode, setMode] = useState(() => {
     const stored = readStored("qc:mode", "survival");
     return MODES.includes(stored) ? stored : "survival";
   });
   const [skin, setSkin] = useState(() => readStored("qc:skin", DEFAULT_SKIN));
-  const [seed, setSeed] = useState(randomSeed);
+  const [seed, setSeed] = useState(() => (mode === "story" ? STORY_WORLD_SEED : randomSeed()));
+  const [worldRevision, setWorldRevision] = useState(0);
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState(false);
@@ -81,17 +108,47 @@ export default function Game() {
   const [dead, setDead] = useState(false);
   const [error, setError] = useState(null);
   const [craftingStation, setCraftingStation] = useState(null);
+  const [storyStatus, setStoryStatus] = useState(null);
+  const [storyNotice, setStoryNotice] = useState("");
+  const [storyDialogue, setStoryDialogue] = useState(null);
+  const [storyChoiceOpen, setStoryChoiceOpen] = useState(false);
   const [inv, setInv] = useState(() => inventoryRef.current.snapshot());
 
   const skinRef = useRef(skin);
   skinRef.current = skin;
 
+  const updateStorySave = useCallback((patch) => {
+    setStorySave((current) => {
+      const next = sanitizeStorySave({ ...current, ...patch });
+      store(STORY_SAVE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }, []);
+
+  const showStoryNotice = useCallback((message) => {
+    setStoryNotice(message);
+    clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setStoryNotice(""), 5000);
+  }, []);
+
   const icons = useMemo(
-    () => getBlockIcons([...HOTBAR, APPLE, STICK, WOODEN_PICKAXE, STONE_PICKAXE]),
+    () =>
+      getBlockIcons([
+        ...HOTBAR,
+        APPLE,
+        STICK,
+        WOODEN_PICKAXE,
+        STONE_PICKAXE,
+        ECHO_SHARD,
+        RESONANCE_LANTERN,
+      ]),
     [],
   );
   const slots = useMemo(
-    () => (mode === "survival" ? inv : HOTBAR.map((id) => ({ id, count: null }))),
+    () =>
+      mode === "survival" || mode === "story"
+        ? inv
+        : HOTBAR.map((id) => ({ id, count: null })),
     [mode, inv],
   );
 
@@ -99,7 +156,7 @@ export default function Game() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    inventoryRef.current.reset();
+    inventoryRef.current.restore(mode === "story" ? storySaveRef.current.inventory : []);
     setInv(inventoryRef.current.snapshot());
     setSelected(0);
     setHud(null);
@@ -109,10 +166,16 @@ export default function Game() {
     setActive(false);
     setError(null);
     setCraftingStation(null);
+    setStoryStatus(null);
+    setStoryNotice("");
+    setStoryDialogue(null);
+    setStoryChoiceOpen(false);
 
     const engine = new Engine(canvas, {
       seed,
       mode,
+      storyMode: mode === "story",
+      storySave: storySaveRef.current,
       skin: skinRef.current,
       inventory: inventoryRef.current,
       onProgress: setProgress,
@@ -124,8 +187,17 @@ export default function Game() {
       },
       onStats: setStats,
       onSurvival: setHud,
-      onInventory: () => setInv(inventoryRef.current.snapshot()),
+      onInventory: () => {
+        const snapshot = inventoryRef.current.snapshot();
+        setInv(snapshot);
+        if (mode === "story") updateStorySave({ inventory: snapshot });
+      },
       onCrafting: setCraftingStation,
+      onStorySave: updateStorySave,
+      onStoryStatus: setStoryStatus,
+      onStoryDialogue: setStoryDialogue,
+      onStoryChoice: setStoryChoiceOpen,
+      onStoryNotice: showStoryNotice,
       onDeath: () => setDead(true),
     });
     engineRef.current = engine;
@@ -138,7 +210,14 @@ export default function Game() {
       engine.dispose();
       engineRef.current = null;
     };
-  }, [seed, mode]);
+  }, [seed, mode, worldRevision, showStoryNotice, updateStorySave]);
+
+  useEffect(
+    () => () => {
+      clearTimeout(noticeTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     engineRef.current?.setSkin(skin);
@@ -155,8 +234,16 @@ export default function Game() {
 
   useEffect(() => {
     const onKey = (event) => {
+      if (event.code === "Escape" && storyDialogue) {
+        engineRef.current?.dismissStoryDialogue(false, false);
+        return;
+      }
+      if (event.code === "Escape" && storyChoiceOpen) {
+        engineRef.current?.closeStoryChoice(false);
+        return;
+      }
       if (event.code === "Escape" && craftingStation) {
-        engineRef.current?.closeCrafting();
+        engineRef.current?.closeCrafting(false);
         return;
       }
       if (event.code in HOTKEY_MAP && HOTKEY_MAP[event.code] < slots.length) {
@@ -176,19 +263,31 @@ export default function Game() {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("wheel", onWheel);
     };
-  }, [slots.length, craftingStation]);
+  }, [slots.length, craftingStation, storyChoiceOpen, storyDialogue]);
 
   const handlePlay = useCallback(() => {
     engineRef.current?.requestLock();
   }, []);
 
   const handleNewWorld = useCallback(() => {
+    if (mode === "story") {
+      const next = createStorySave();
+      store(STORY_SAVE_KEY, JSON.stringify(next));
+      setStorySave(next);
+      setSeed(STORY_WORLD_SEED);
+      setWorldRevision((revision) => revision + 1);
+      return;
+    }
     setSeed(randomSeed());
-  }, []);
+  }, [mode]);
 
   const handleMode = useCallback((next) => {
     if (next === mode) return;
     if (document.pointerLockElement) document.exitPointerLock?.();
+    setStoryDialogue(null);
+    setStoryChoiceOpen(false);
+    setStoryNotice("");
+    if (next === "story") setSeed(storySaveRef.current.seed);
     setMode(next);
   }, [mode]);
 
@@ -200,12 +299,15 @@ export default function Game() {
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#0b0d09] select-none">
       <canvas
-        key={`${seed}-${mode}`}
+        key={`${seed}-${mode}-${worldRevision}`}
         ref={canvasRef}
         className="absolute inset-0 block h-full w-full touch-none"
       />
 
-      {mode === "survival" && ready && <SurvivalHud hud={hud} />}
+      {(mode === "survival" || mode === "story") && ready && <SurvivalHud hud={hud} />}
+      {mode === "story" && ready && (
+        <StoryHud status={storyStatus} notice={storyNotice} />
+      )}
 
       {ready && (
         <div className="pointer-events-none absolute inset-0 z-10">
@@ -271,6 +373,20 @@ export default function Game() {
           canCraft={(id) => engineRef.current?.canCraft(id) ?? false}
           onCraft={(id) => engineRef.current?.craft(id)}
           onClose={() => engineRef.current?.closeCrafting()}
+          storyMode={mode === "story"}
+        />
+      )}
+      {storyDialogue && (
+        <StoryDialogue
+          dialogue={storyDialogue}
+          onContinue={() => engineRef.current?.dismissStoryDialogue(true)}
+          onClose={() => engineRef.current?.dismissStoryDialogue(false, false)}
+        />
+      )}
+      {storyChoiceOpen && (
+        <StoryChoice
+          onChoose={(choice) => engineRef.current?.resolveStoryChoice(choice)}
+          onClose={() => engineRef.current?.closeStoryChoice()}
         />
       )}
     </div>

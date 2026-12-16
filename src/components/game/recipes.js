@@ -1,4 +1,11 @@
-import { CRAFTING_TABLE, STICK, STONE_PICKAXE, WOODEN_PICKAXE } from "./blocks";
+import {
+  CRAFTING_TABLE,
+  ECHO_SHARD,
+  RESONANCE_LANTERN,
+  STICK,
+  STONE_PICKAXE,
+  WOODEN_PICKAXE,
+} from "./blocks";
 
 export const CRAFTING_RECIPES = [
   {
@@ -41,5 +48,20 @@ export const CRAFTING_RECIPES = [
       { id: STICK, count: 2 },
     ],
     output: { id: STONE_PICKAXE, count: 1 },
+  },
+];
+
+export const STORY_RECIPES = [
+  {
+    id: "resonance-lantern",
+    name: "Resonance Lantern",
+    station: "table",
+    storyOnly: true,
+    ingredients: [
+      { id: ECHO_SHARD, count: 1 },
+      { id: 8, count: 2 },
+      { id: STICK, count: 1 },
+    ],
+    output: { id: RESONANCE_LANTERN, count: 1 },
   },
 ];

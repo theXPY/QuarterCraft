@@ -88,6 +88,36 @@ export class World {
     this.flushDirty();
   }
 
+  setMany(edits) {
+    if (!edits.length) return;
+    let minX = WORLD_SIZE;
+    let minZ = WORLD_SIZE;
+    let maxX = -1;
+    let maxZ = -1;
+
+    edits.forEach(([x, y, z, value]) => {
+      if (x < 0 || z < 0 || y < 0 || x >= WORLD_SIZE || z >= WORLD_SIZE || y >= WORLD_HEIGHT) {
+        return;
+      }
+      this.data[this.index(x, y, z)] = value;
+      minX = Math.min(minX, x);
+      minZ = Math.min(minZ, z);
+      maxX = Math.max(maxX, x);
+      maxZ = Math.max(maxZ, z);
+    });
+
+    if (!this.autoRebuild || maxX < 0) return;
+    this.computeLight();
+    const minChunkX = Math.max(0, Math.floor(minX / CHUNK_SIZE) - 1);
+    const maxChunkX = Math.min(CHUNKS - 1, Math.floor(maxX / CHUNK_SIZE) + 1);
+    const minChunkZ = Math.max(0, Math.floor(minZ / CHUNK_SIZE) - 1);
+    const maxChunkZ = Math.min(CHUNKS - 1, Math.floor(maxZ / CHUNK_SIZE) + 1);
+    for (let cx = minChunkX; cx <= maxChunkX; cx++) {
+      for (let cz = minChunkZ; cz <= maxChunkZ; cz++) this.dirty.add(`${cx},${cz}`);
+    }
+    this.flushDirty();
+  }
+
   flushDirty() {
     if (!this.dirty.size) return;
     const keys = Array.from(this.dirty);

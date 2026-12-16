@@ -5,10 +5,13 @@ import { createAtlasTexture } from "./textures";
 import {
   APPLE,
   BLOCKS,
+  ECHO_CRYSTAL,
+  ECHO_SHARD,
   HARDNESS,
   HOTBAR,
   ITEMS,
   PICKAXE_MINEABLE,
+  RESONANCE_LANTERN,
   dropFor,
 } from "./blocks";
 import { playBreak, playPlace, playHit } from "./sfx";
@@ -16,7 +19,9 @@ import { Survival } from "./survival";
 import { MobManager } from "./mobs";
 import { Hand } from "./hand";
 import { ParticleSystem } from "./particles";
-import { CRAFTING_RECIPES } from "./recipes";
+import { CRAFTING_RECIPES, STORY_RECIPES } from "./recipes";
+import { StoryCompanion } from "./StoryCompanion";
+import { applyStoryOutcome, installStoryWorld, sanitizeStorySave } from "./story";
 
 const SKY = 0x9ecfe8;
 const NIGHT_SKY = 0x0a1024;
@@ -71,9 +76,14 @@ export class Engine {
     this.canvas = canvas;
     this.opts = opts;
     this.seed = opts.seed ?? 1;
-    this.mode = opts.mode ?? "creative";
+    this.storyMode = opts.storyMode === true;
+    this.mode = this.storyMode ? "survival" : opts.mode ?? "creative";
     this.skin = opts.skin ?? "classic";
     this.inventory = opts.inventory ?? null;
+    this.storySave = this.storyMode ? sanitizeStorySave(opts.storySave) : null;
+    this.storySite = null;
+    this.storyStatusTimer = 0;
+    this.storyDialogue = null;
     this.craftingStation = null;
     this.slot = 0;
     this.mouseDown = false;
@@ -187,6 +197,10 @@ export class Engine {
 
     this.world = new World(this.seed);
     this.world.generate();
+    if (this.storyMode) {
+      this.storySite = installStoryWorld(this.world, this.storySave);
+      this.world.computeLight();
+    }
     scene.add(this.world.group);
     await this.world.buildAll(materials, (p) => this.opts.onProgress?.(p));
     if (this.disposed) return;
@@ -244,6 +258,15 @@ export class Engine {
       this.survival = new Survival();
       this.mobs = new MobManager(this.world, this.scene);
     }
+    if (this.storyMode) {
+      this.storyCompanion = new StoryCompanion(
+        this.scene,
+        this.world,
+        this.storySite.companionX,
+        this.storySite.companionY,
+        this.storySite.companionZ,
+      );
+    }
 
     this.hand = new Hand(this.skin);
     this.updateHandItem();
@@ -257,6 +280,7 @@ export class Engine {
     this.last = performance.now();
     this.raf = requestAnimationFrame(this.tick);
     this.pushHud();
+    this.pushStoryStatus();
     this.opts.onReady?.();
   }
 
@@ -461,13 +485,17 @@ export class Engine {
 
   requestLock() {
     if (!this.canvas) return;
+    clearTimeout(this.lockTimer);
+    if (this.fallback) {
+      this.setActive(true);
+      return;
+    }
     try {
       const result = this.canvas.requestPointerLock?.();
       if (result && typeof result.catch === "function") result.catch(() => this.enableFallback());
     } catch (error) {
       this.enableFallback();
     }
-    clearTimeout(this.lockTimer);
     this.lockTimer = setTimeout(() => {
       if (document.pointerLockElement !== this.canvas) this.enableFallback();
     }, 600);
@@ -515,6 +543,11 @@ export class Engine {
   onKeyDown(event) {
     const code = event.code;
     if (code === "Space" && this.active) event.preventDefault();
+    if (this.storyMode && code === "KeyE" && this.active && !event.repeat) {
+      event.preventDefault();
+      this.interactStory();
+      return;
+    }
     if (code === "KeyC" && this.active && this.mode === "survival") {
       event.preventDefault();
       this.openCrafting("hand");
@@ -580,15 +613,17 @@ export class Engine {
     this.opts.onCrafting?.(station);
   }
 
-  closeCrafting() {
+  closeCrafting(resume = true) {
     if (!this.craftingStation) return;
     this.craftingStation = null;
     this.opts.onCrafting?.(null);
+    if (resume) this.requestLock();
   }
 
   canCraft(recipeId) {
     if (this.mode !== "survival" || !this.craftingStation || !this.inventory) return false;
-    const recipe = CRAFTING_RECIPES.find((entry) => entry.id === recipeId);
+    const recipes = this.storyMode ? [...CRAFTING_RECIPES, ...STORY_RECIPES] : CRAFTING_RECIPES;
+    const recipe = recipes.find((entry) => entry.id === recipeId);
     if (!recipe || (recipe.station === "table" && this.craftingStation !== "table")) return false;
     if (!recipe.ingredients.every(({ id, count }) => this.inventory.count(id) >= count)) return false;
     return this.inventory.canAddAfter(
@@ -600,13 +635,174 @@ export class Engine {
 
   craft(recipeId) {
     if (!this.canCraft(recipeId)) return false;
-    const recipe = CRAFTING_RECIPES.find((entry) => entry.id === recipeId);
+    const recipes = this.storyMode ? [...CRAFTING_RECIPES, ...STORY_RECIPES] : CRAFTING_RECIPES;
+    const recipe = recipes.find((entry) => entry.id === recipeId);
     recipe.ingredients.forEach(({ id, count }) => this.inventory.remove(id, count));
     const added = this.inventory.add(recipe.output.id, recipe.output.count);
     if (!added) return false;
     this.updateHandItem();
     this.opts.onInventory?.();
+    if (this.storyMode && recipeId === "resonance-lantern" && this.storySave.stage === "craft-lantern") {
+      this.updateStorySave({ stage: "activate-anchor" });
+      this.opts.onStoryNotice?.("The lantern is tuned. Bring it to the Echo Cairn and press E.");
+    }
     playPlace();
+    return true;
+  }
+
+  updateStorySave(patch) {
+    if (!this.storyMode) return;
+    this.storySave = {
+      ...this.storySave,
+      ...patch,
+      inventory: this.inventory?.snapshot() ?? this.storySave.inventory,
+    };
+    this.opts.onStorySave?.(this.storySave);
+    this.pushStoryStatus();
+  }
+
+  pushStoryStatus() {
+    if (!this.storyMode || !this.player || !this.storySite) return;
+    const stage = this.storySave.stage;
+    const companion = this.storyCompanion?.group.position || {
+      x: this.storySite.companionX,
+      z: this.storySite.companionZ,
+    };
+    const target =
+      stage === "meet"
+        ? companion
+        : stage === "find-crystal"
+          ? { x: this.storySite.crystalX + 0.5, z: this.storySite.crystalZ + 0.5 }
+          : stage === "craft-lantern"
+            ? { x: this.storySite.stationX, z: this.storySite.stationZ }
+            : { x: this.storySite.x + 0.5, z: this.storySite.z + 0.5 };
+    const dx = target.x - this.player.pos.x;
+    const dz = target.z - this.player.pos.z;
+    const companionDistance = Math.hypot(
+      this.player.pos.x - companion.x,
+      this.player.pos.z - companion.z,
+    );
+    const siteDistance = Math.hypot(
+      this.player.pos.x - (this.storySite.x + 0.5),
+      this.player.pos.z - (this.storySite.z + 0.5),
+    );
+    const stationDistance = Math.hypot(
+      this.player.pos.x - this.storySite.stationX,
+      this.player.pos.z - this.storySite.stationZ,
+    );
+    let interaction = "";
+    if (stage === "complete") {
+      interaction = "";
+    } else if (stage === "activate-anchor" && siteDistance < 3.5) {
+      interaction = "E · OPEN THE ECHO";
+    } else if (stage === "find-crystal" && siteDistance < 5) {
+      interaction = "LEFT CLICK · MINE THE ECHO CRYSTAL";
+    } else if (stage === "craft-lantern" && stationDistance < 3.5) {
+      interaction = "RIGHT CLICK · OPEN WORKBENCH";
+    } else if (companionDistance < 3) {
+      interaction = "E · TALK TO TAVI";
+    }
+    this.opts.onStoryStatus?.({
+      stage,
+      choice: this.storySave.choice,
+      distance: Math.hypot(dx, dz),
+      bearing: Math.atan2(dx, -dz) + this.player.yaw,
+      interaction,
+    });
+  }
+
+  openStoryDialogue(dialogue) {
+    this.storyDialogue = dialogue;
+    this.setActive(false);
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
+    this.opts.onStoryDialogue?.(dialogue);
+  }
+
+  dismissStoryDialogue(advance = false, resume = true) {
+    if (!this.storyDialogue) return;
+    if (advance && this.storyDialogue.advanceStage) {
+      this.updateStorySave({ stage: this.storyDialogue.advanceStage });
+    }
+    this.storyDialogue = null;
+    this.opts.onStoryDialogue?.(null);
+    if (resume) this.requestLock();
+  }
+
+  closeStoryChoice(resume = true) {
+    this.opts.onStoryChoice?.(false);
+    if (resume) this.requestLock();
+  }
+
+  interactStory() {
+    const stage = this.storySave.stage;
+    const player = this.player.pos;
+    const companion = this.storyCompanion.group.position;
+    const companionDistance = Math.hypot(player.x - companion.x, player.z - companion.z);
+    const siteDistance = Math.hypot(
+      player.x - (this.storySite.x + 0.5),
+      player.z - (this.storySite.z + 0.5),
+    );
+
+    if (stage === "meet" && companionDistance < 3.5) {
+      this.openStoryDialogue({
+        title: "The river stopped listening",
+        text: "I'm Tavi. The river went silent in a single breath, and now the hills answer with a low hum. The blue crystal at the cairn is still singing. Bring me a shard; the old workbench can shape it into a Resonance Lantern.",
+        advanceStage: "find-crystal",
+      });
+      return;
+    }
+
+    if (stage === "activate-anchor" && siteDistance < 3.5) {
+      if (this.inventory?.count(RESONANCE_LANTERN)) {
+        this.setActive(false);
+        if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
+        this.opts.onStoryChoice?.(true);
+      } else {
+        this.openStoryDialogue({
+          title: "A quiet, waiting stone",
+          text: "The cairn is ready, but the lantern is missing. Craft one at the camp workbench, then bring its light back here.",
+        });
+      }
+      return;
+    }
+
+    const reminders = {
+      meet: "Tavi is waiting at the trail camp. Press E when you are close.",
+      "find-crystal": "The humming crystal sits in the Echo Cairn, just beyond the gravel trail. Mine it with the left mouse button.",
+      "craft-lantern": "Use the camp workbench to craft a Resonance Lantern. The fallen oak logs nearby are enough for its wooden parts.",
+      "activate-anchor": "Carry the lantern to the cairn and press E beside the stone.",
+      complete:
+        this.storySave.choice === "anchor"
+          ? "The spring is steady now. Given time, green will return to the valley."
+          : "The new channel is alive with water. The river has found its own way home.",
+    };
+    this.openStoryDialogue({
+      title: stage === "complete" ? "The valley remembers" : "Tavi's field notes",
+      text: reminders[stage],
+    });
+  }
+
+  resolveStoryChoice(choice) {
+    if (
+      !this.storyMode ||
+      this.storySave.stage !== "activate-anchor" ||
+      (choice !== "anchor" && choice !== "release") ||
+      !this.inventory?.remove(RESONANCE_LANTERN, 1)
+    ) {
+      return false;
+    }
+    applyStoryOutcome(this.world, this.storySite, choice);
+    this.opts.onInventory?.();
+    this.updateStorySave({ stage: "complete", choice });
+    this.updateHandItem();
+    this.opts.onStoryChoice?.(false);
+    this.openStoryDialogue({
+      title: "The valley remembers",
+      text:
+        choice === "anchor"
+          ? "Tavi kneels beside the new spring. The water runs clear and slow, and a green light settles into the cairn. “We gave the valley room to heal,” Tavi says. The hills fall quiet."
+          : "The old stone opens with a rush. Water threads through the cairn and carves a bright new channel. Tavi laughs as the hills answer with birdsong. “The river chose its own road.”",
+    });
     return true;
   }
 
@@ -683,6 +879,10 @@ export class Engine {
     const tool = ITEMS[selected?.id];
     const canHarvest = !PICKAXE_MINEABLE.has(id) || !!tool?.miningMultiplier;
     this.mining = null;
+    if (this.storyMode && id === ECHO_CRYSTAL && !this.inventory?.canAdd(ECHO_SHARD)) {
+      this.opts.onStoryNotice?.("Free an inventory slot before mining the Echo Crystal.");
+      return;
+    }
     this.particles?.burst(x + 0.5, y + 0.5, z + 0.5, id, 9);
     this.world.set(x, y, z, 0);
     playBreak();
@@ -697,6 +897,10 @@ export class Engine {
     if (inventoryChanged) {
       this.opts.onInventory?.();
       this.updateHandItem();
+    }
+    if (this.storyMode && id === ECHO_CRYSTAL && this.storySave.stage === "find-crystal") {
+      this.updateStorySave({ stage: "craft-lantern" });
+      this.opts.onStoryNotice?.("Echo Shard collected. Craft the Resonance Lantern at the camp workbench.");
     }
   }
 
@@ -850,6 +1054,7 @@ export class Engine {
       this.camera.rotation.y = this.player.yaw;
       this.camera.rotation.x = this.player.pitch;
     }
+    this.storyCompanion?.update(this.player, dt);
     if (this.skyDome) this.skyDome.position.copy(this.camera.position);
     if (this.skyMaterial) this.skyMaterial.uniforms.uTime.value = now * 0.001;
     if (this.waterShader) this.waterShader.uniforms.uWaveTime.value = now * 0.001;
@@ -939,6 +1144,14 @@ export class Engine {
       });
     }
 
+    if (this.storyMode) {
+      this.storyStatusTimer += dt;
+      if (this.storyStatusTimer >= 0.2) {
+        this.storyStatusTimer = 0;
+        this.pushStoryStatus();
+      }
+    }
+
     this.renderer.autoClear = true;
     this.renderer.render(this.scene, this.camera);
     if (this.hand) {
@@ -955,6 +1168,7 @@ export class Engine {
     this.detachListeners();
     if (document.pointerLockElement === this.canvas) document.exitPointerLock?.();
     if (this.mobs) this.mobs.dispose();
+    if (this.storyCompanion) this.storyCompanion.dispose();
     if (this.hand) this.hand.dispose();
     if (this.particles) this.particles.dispose();
     if (this.world) this.world.dispose();

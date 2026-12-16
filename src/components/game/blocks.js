@@ -1,6 +1,9 @@
 export const AIR = 0;
+export const ECHO_CRYSTAL = 16;
+export const ROOTED_BEACON = 17;
+export const WILD_BEACON = 18;
 
-// Tile indices into the 5x4 texture atlas built in textures.js
+// Tile indices into the 5x5 texture atlas built in textures.js
 export const BLOCKS = {
   0: { name: "Air", solid: false },
   1: { name: "Grass Block", tiles: { top: 0, side: 1, bottom: 2 }, solid: true },
@@ -39,6 +42,22 @@ export const BLOCKS = {
     solid: true,
     craftingStation: true,
   },
+  [ECHO_CRYSTAL]: {
+    name: "Echo Crystal",
+    tiles: { top: 18, side: 18, bottom: 18 },
+    solid: true,
+    render: "glass",
+  },
+  [ROOTED_BEACON]: {
+    name: "Rooted Beacon",
+    tiles: { top: 19, side: 19, bottom: 19 },
+    solid: true,
+  },
+  [WILD_BEACON]: {
+    name: "Tide Beacon",
+    tiles: { top: 20, side: 20, bottom: 20 },
+    solid: true,
+  },
 };
 
 export const HOTBAR = [1, 4, 3, 5, 8, 6, 7, 10, 11, 12, 15];
@@ -48,6 +67,8 @@ export const APPLE = 100;
 export const STICK = 101;
 export const WOODEN_PICKAXE = 102;
 export const STONE_PICKAXE = 103;
+export const ECHO_SHARD = 104;
+export const RESONANCE_LANTERN = 105;
 export const CRAFTING_TABLE = 15;
 
 export const ITEMS = {
@@ -55,6 +76,8 @@ export const ITEMS = {
   [STICK]: { name: "Stick" },
   [WOODEN_PICKAXE]: { name: "Wooden Pickaxe", maxDurability: 59, miningMultiplier: 0.55 },
   [STONE_PICKAXE]: { name: "Stone Pickaxe", maxDurability: 131, miningMultiplier: 0.35 },
+  [ECHO_SHARD]: { name: "Echo Shard" },
+  [RESONANCE_LANTERN]: { name: "Resonance Lantern" },
 };
 
 export const PICKAXE_MINEABLE = new Set([3, 4, 11]);
@@ -73,12 +96,14 @@ export const HARDNESS = {
   11: 1.0,
   12: 0.45,
   13: 0.45,
+  [ECHO_CRYSTAL]: 0.6,
 };
 
 export function dropFor(id) {
   if (id === 1) return 2;
   if (id === 3) return 4;
   if (id === 7) return Math.random() < 0.3 ? APPLE : 0;
+  if (id === ECHO_CRYSTAL) return ECHO_SHARD;
   return id;
 }
 

@@ -1,7 +1,13 @@
 import * as THREE from "three";
 import { skinById } from "./skins";
 import { createBlockTexture } from "./textures";
-import { BLOCKS, STICK, STONE_PICKAXE, WOODEN_PICKAXE } from "./blocks";
+import {
+  BLOCKS,
+  RESONANCE_LANTERN,
+  STICK,
+  STONE_PICKAXE,
+  WOODEN_PICKAXE,
+} from "./blocks";
 
 const BASE = { x: 0.3, y: -0.34, z: -0.6 };
 const BASE_ROT = { x: -0.05, y: -0.5, z: 0.22 };
@@ -31,6 +37,11 @@ export class Hand {
     this.toolHandleMat = new THREE.MeshLambertMaterial({ color: 0x80552f });
     this.woodToolHeadMat = new THREE.MeshLambertMaterial({ color: 0xb08048 });
     this.stoneToolHeadMat = new THREE.MeshLambertMaterial({ color: 0x8d8d8d });
+    this.lanternFrameMat = new THREE.MeshLambertMaterial({ color: 0xb08048 });
+    this.lanternGlowMat = new THREE.MeshBasicMaterial({ color: 0x72ffff });
+    this.lanternFrameGeo = new THREE.BoxGeometry(0.055, 0.32, 0.055);
+    this.lanternGlassGeo = new THREE.OctahedronGeometry(0.14, 0);
+    this.lanternTopGeo = new THREE.TorusGeometry(0.09, 0.025, 5, 8);
 
     this.upper = new THREE.Mesh(this.upperGeo, this.sleeveMat);
     this.upper.position.set(0, -0.19, 0);
@@ -51,6 +62,32 @@ export class Hand {
     this.tool.visible = false;
     this.holder.add(this.tool);
 
+    this.lantern = new THREE.Group();
+    const framePositions = [
+      [0, -0.015, 0],
+      [-0.12, -0.015, 0],
+      [0.12, -0.015, 0],
+      [0, -0.015, -0.12],
+      [0, -0.015, 0.12],
+    ];
+    this.lanternFrame = framePositions.map(([x, y, z], index) => {
+      const mesh = new THREE.Mesh(this.lanternFrameGeo, this.lanternFrameMat);
+      mesh.position.set(x, y, z);
+      if (index > 0) mesh.scale.y = 0.72;
+      this.lantern.add(mesh);
+      return mesh;
+    });
+    this.lanternGlass = new THREE.Mesh(this.lanternGlassGeo, this.lanternGlowMat);
+    this.lanternGlass.position.y = -0.015;
+    this.lantern.add(this.lanternGlass);
+    this.lanternTop = new THREE.Mesh(this.lanternTopGeo, this.lanternFrameMat);
+    this.lanternTop.rotation.x = Math.PI / 2;
+    this.lanternTop.position.y = 0.2;
+    this.lantern.add(this.lanternTop);
+    this.lantern.position.set(0, 0.01, -0.02);
+    this.lantern.visible = false;
+    this.holder.add(this.lantern);
+
     this.block = null;
     this.blockMat = null;
     this.itemId = null;
@@ -70,6 +107,7 @@ export class Hand {
     if (blockId === this.itemId) return;
     this.itemId = blockId;
     this.tool.visible = false;
+    this.lantern.visible = false;
     this.toolHead.visible = true;
     if (this.block) {
       this.holder.remove(this.block);
@@ -85,6 +123,11 @@ export class Hand {
       this.toolHead.material =
         blockId === STONE_PICKAXE ? this.stoneToolHeadMat : this.woodToolHeadMat;
       this.tool.visible = true;
+      return;
+    }
+    if (blockId === RESONANCE_LANTERN) {
+      this.toolHead.visible = false;
+      this.lantern.visible = true;
       return;
     }
     if (!BLOCKS[blockId]) return;
@@ -135,6 +178,11 @@ export class Hand {
     this.toolHandleMat.dispose();
     this.woodToolHeadMat.dispose();
     this.stoneToolHeadMat.dispose();
+    this.lanternFrameMat.dispose();
+    this.lanternGlowMat.dispose();
+    this.lanternFrameGeo.dispose();
+    this.lanternGlassGeo.dispose();
+    this.lanternTopGeo.dispose();
     this.sleeveMat.dispose();
     this.skinMat.dispose();
     if (this.blockMat) this.blockMat.dispose();

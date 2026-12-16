@@ -1,12 +1,21 @@
 import { Hammer, X } from "lucide-react";
 import { itemName } from "./blocks";
-import { CRAFTING_RECIPES } from "./recipes";
+import { CRAFTING_RECIPES, STORY_RECIPES } from "./recipes";
 
-export default function CraftingPanel({ station, inventory, icons, canCraft, onCraft, onClose }) {
+export default function CraftingPanel({
+  station,
+  inventory,
+  icons,
+  canCraft,
+  onCraft,
+  onClose,
+  storyMode = false,
+}) {
   const isTable = station === "table";
-  const recipes = CRAFTING_RECIPES.filter(
-    (recipe) => recipe.station === "hand" || isTable,
-  );
+  const recipes = [
+    ...CRAFTING_RECIPES.filter((recipe) => recipe.station === "hand" || isTable),
+    ...(storyMode && isTable ? STORY_RECIPES : []),
+  ];
   const countFor = (id) =>
     inventory.reduce((total, slot) => total + (slot?.id === id ? slot.count : 0), 0);
 
@@ -25,7 +34,11 @@ export default function CraftingPanel({ station, inventory, icons, canCraft, onC
             </span>
             <div>
               <p className="font-pixel text-[9px] uppercase tracking-[0.18em] text-[#a8cf7a]">
-                {isTable ? "Workbench · tool recipes" : "Pocket crafting · basic recipes"}
+                {storyMode && isTable
+                  ? "Workbench · valley recipes"
+                  : isTable
+                    ? "Workbench · tool recipes"
+                    : "Pocket crafting · basic recipes"}
               </p>
               <h2 id="crafting-title" className="mt-1 text-lg font-semibold">
                 {isTable ? "Crafting Table" : "Crafting"}
@@ -130,7 +143,9 @@ export default function CraftingPanel({ station, inventory, icons, canCraft, onC
           </div>
           <p className="mt-4 text-center text-xs text-white/35">
             {isTable
-              ? "A wooden pickaxe speeds up mining stone and cobblestone."
+              ? storyMode
+                ? "The Resonance Lantern can awaken the cairn."
+                : "A wooden pickaxe speeds up mining stone and cobblestone."
               : "Craft a table from planks, then place and right-click it for tools."}
           </p>
         </div>

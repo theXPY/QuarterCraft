@@ -2,7 +2,9 @@ import * as THREE from "three";
 import {
   APPLE,
   BLOCKS,
+  ECHO_SHARD,
   ITEMS,
+  RESONANCE_LANTERN,
   STICK,
   STONE_PICKAXE,
   WOODEN_PICKAXE,
@@ -10,7 +12,7 @@ import {
 
 const TILE = 16;
 const COLS = 5;
-const ROWS = 4;
+const ROWS = 5;
 
 let atlasCanvas = null;
 const iconCache = new Map();
@@ -249,6 +251,51 @@ function paintCraftingSide(ctx, ox, oy, rand) {
   ctx.fillRect(ox + 10, oy + 8, 2, 2);
 }
 
+function paintEchoCrystal(ctx, ox, oy) {
+  ctx.clearRect(ox, oy, TILE, TILE);
+  ctx.fillStyle = "rgba(45,180,185,0.22)";
+  ctx.fillRect(ox + 3, oy + 2, 10, 12);
+  ctx.fillStyle = "#b8ffff";
+  ctx.fillRect(ox + 7, oy + 1, 3, 2);
+  ctx.fillRect(ox + 5, oy + 3, 7, 3);
+  ctx.fillRect(ox + 4, oy + 6, 9, 4);
+  ctx.fillRect(ox + 6, oy + 10, 6, 3);
+  ctx.fillRect(ox + 7, oy + 13, 3, 2);
+  ctx.fillStyle = "#38aeb4";
+  ctx.fillRect(ox + 9, oy + 4, 2, 7);
+  ctx.fillRect(ox + 7, oy + 8, 2, 3);
+  ctx.fillStyle = "rgba(235,255,255,0.8)";
+  ctx.fillRect(ox + 5, oy + 4, 2, 2);
+}
+
+function paintRootedBeacon(ctx, ox, oy) {
+  fillNoise(ctx, ox, oy, "#547b47", 0.16, mulberry32(804));
+  ctx.fillStyle = "#a9d77c";
+  ctx.fillRect(ox + 6, oy + 2, 4, 2);
+  ctx.fillRect(ox + 4, oy + 4, 8, 2);
+  ctx.fillRect(ox + 3, oy + 6, 10, 4);
+  ctx.fillRect(ox + 5, oy + 10, 6, 3);
+  ctx.fillStyle = "#d7f0a2";
+  ctx.fillRect(ox + 7, oy + 4, 2, 5);
+  ctx.fillStyle = "#315b43";
+  ctx.fillRect(ox + 2, oy + 12, 3, 2);
+  ctx.fillRect(ox + 11, oy + 12, 3, 2);
+}
+
+function paintWildBeacon(ctx, ox, oy) {
+  fillNoise(ctx, ox, oy, "#397c9b", 0.16, mulberry32(1904));
+  ctx.fillStyle = "#78d9e8";
+  ctx.fillRect(ox + 6, oy + 2, 4, 2);
+  ctx.fillRect(ox + 4, oy + 4, 8, 2);
+  ctx.fillRect(ox + 3, oy + 6, 10, 4);
+  ctx.fillRect(ox + 5, oy + 10, 6, 3);
+  ctx.fillStyle = "#d0ffff";
+  ctx.fillRect(ox + 7, oy + 4, 2, 5);
+  ctx.fillStyle = "#24536f";
+  ctx.fillRect(ox + 2, oy + 12, 3, 2);
+  ctx.fillRect(ox + 11, oy + 12, 3, 2);
+}
+
 function paintItemIcon(ctx, id) {
   ctx.clearRect(0, 0, TILE, TILE);
   if (id === STICK) {
@@ -260,6 +307,35 @@ function paintItemIcon(ctx, id) {
     ctx.fillRect(5, 10, 3, 3);
     ctx.fillRect(7, 7, 3, 3);
     ctx.fillRect(9, 4, 3, 3);
+    return;
+  }
+
+  if (id === ECHO_SHARD) {
+    ctx.fillStyle = "rgba(45,180,185,0.4)";
+    ctx.fillRect(4, 3, 8, 10);
+    ctx.fillStyle = "#b8ffff";
+    ctx.fillRect(7, 2, 3, 2);
+    ctx.fillRect(5, 4, 7, 3);
+    ctx.fillRect(4, 7, 9, 4);
+    ctx.fillRect(6, 11, 6, 2);
+    ctx.fillRect(7, 13, 3, 2);
+    ctx.fillStyle = "#38aeb4";
+    ctx.fillRect(9, 5, 2, 6);
+    return;
+  }
+
+  if (id === RESONANCE_LANTERN) {
+    ctx.fillStyle = "#815b32";
+    ctx.fillRect(6, 2, 4, 2);
+    ctx.fillRect(5, 4, 6, 2);
+    ctx.fillRect(4, 6, 8, 7);
+    ctx.fillRect(6, 13, 4, 2);
+    ctx.fillStyle = "#43cdd0";
+    ctx.fillRect(6, 7, 4, 5);
+    ctx.fillStyle = "#d2ffff";
+    ctx.fillRect(7, 7, 2, 3);
+    ctx.fillStyle = "#b08048";
+    ctx.fillRect(5, 14, 6, 1);
     return;
   }
 
@@ -303,6 +379,9 @@ export function getAtlasCanvas() {
     (ox, oy) => paintBedrock(ctx, ox, oy, rand),
     (ox, oy) => paintCraftingTop(ctx, ox, oy, rand),
     (ox, oy) => paintCraftingSide(ctx, ox, oy, rand),
+    (ox, oy) => paintEchoCrystal(ctx, ox, oy),
+    (ox, oy) => paintRootedBeacon(ctx, ox, oy),
+    (ox, oy) => paintWildBeacon(ctx, ox, oy),
   ];
 
   painters.forEach((paint, i) => {

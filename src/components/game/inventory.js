@@ -1,4 +1,4 @@
-import { ITEMS } from "./blocks";
+import { BLOCKS, ITEMS } from "./blocks";
 
 export const SLOT_COUNT = 11;
 
@@ -9,6 +9,18 @@ export class Inventory {
 
   reset() {
     this.slots = new Array(SLOT_COUNT).fill(null);
+  }
+
+  restore(slots) {
+    this.slots = new Array(SLOT_COUNT).fill(null);
+    if (!Array.isArray(slots)) return;
+    slots.slice(0, SLOT_COUNT).forEach((slot, index) => {
+      if (!slot || !Number.isInteger(slot.id) || !Number.isInteger(slot.count) || slot.count < 1) {
+        return;
+      }
+      if (!ITEMS[slot.id] && !BLOCKS[slot.id]) return;
+      this.slots[index] = { ...slot };
+    });
   }
 
   count(id) {

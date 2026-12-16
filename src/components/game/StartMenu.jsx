@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Check, MousePointer2, RefreshCw, Sparkles, Sword } from "lucide-react";
+import { BookOpen, Check, MousePointer2, RefreshCw, Sparkles, Sword } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SKINS } from "./skins";
 import SkinPreview from "./SkinPreview";
@@ -29,6 +29,17 @@ const MODES = [
       "Double tap space to fly",
     ],
   },
+  {
+    id: "story",
+    name: "Story",
+    icon: BookOpen,
+    tagline: "Explore a changing valley, craft a resonance lantern, and choose its future.",
+    bullets: [
+      "Meet Tavi and investigate the silent river",
+      "Mine an Echo Crystal and craft at the camp workbench",
+      "Make a lasting choice that reshapes the cairn",
+    ],
+  },
 ];
 
 const CONTROLS = {
@@ -47,6 +58,15 @@ const CONTROLS = {
     ["Space ×2", "Fly"],
     ["Left click", "Break"],
     ["Right click", "Place"],
+    ["1 – 0 + V", "Hotbar"],
+  ],
+  story: [
+    ["W A S D", "Move"],
+    ["Space", "Jump"],
+    ["Left click", "Mine / attack"],
+    ["Right click", "Use / place"],
+    ["E", "Talk / interact"],
+    ["C", "Craft"],
     ["1 – 0 + V", "Hotbar"],
   ],
 };
@@ -74,7 +94,7 @@ export default function StartMenu({
           <div className="mt-6 grid gap-6 md:grid-cols-2">
             <div>
               <p className="text-[10px] uppercase tracking-[0.22em] text-white/35">Game mode</p>
-              <div className="mt-2 grid gap-2">
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {MODES.map((m) => (
                   <button
                     key={m.id}
@@ -174,7 +194,7 @@ export default function StartMenu({
               onClick={onNewWorld}
               className="inline-flex items-center gap-1.5 text-white/40 transition-colors hover:text-white/70"
             >
-              <RefreshCw className="h-3 w-3" /> New world
+              <RefreshCw className="h-3 w-3" /> {mode === "story" ? "Restart chapter" : "New world"}
             </button>
             <Link to="/" className="text-white/40 transition-colors hover:text-white/70">
               Back to title
